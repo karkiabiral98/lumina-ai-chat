@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Lumina AI</title>
+  <meta name="description" content="How Lumina AI collects, uses, stores, and shares information. Chat messages are sent to our AI provider (Groq); conversation history is stored in your browser; placeholders mark details the operator must confirm.">
+  <link rel="canonical" href="https://YOUR-DOMAIN.example/privacy-policy">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Privacy Policy — Lumina AI">
+  <meta property="og:description" content="How Lumina AI handles your data: browser-stored conversations, Groq-powered responses, cookie consent, and your rights.">
+  <meta property="og:url" content="https://YOUR-DOMAIN.example/privacy-policy">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Privacy Policy — Lumina AI">
+  <meta name="twitter:description" content="How Lumina AI handles your data.">
+  <meta name="robots" content="index, follow">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+  <header class="legal-header">
+    <a class="legal-brand" href="/">
+      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M16 2C10 9 8 14 7 20C6 25 9 29 13 29C17 29 21 24 22 17C23 12 20 7 16 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M16 12C13 15 12 18 12 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      Lumina AI
+    </a>
+    <nav class="legal-topnav" aria-label="Site">
+      <a href="/">Back to app</a>
+      <a href="/terms-and-conditions">Terms</a>
+    </nav>
+  </header>
+
+  <div class="legal-wrap">
+    <aside class="legal-toc" aria-label="Table of contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#introduction">1. Introduction</a></li>
+        <li><a href="#information-we-collect">2. Information We Collect</a></li>
+        <li><a href="#information-you-provide">3. Information You Provide</a></li>
+        <li><a href="#chat-ai-processing">4. Chat Messages and AI Processing</a></li>
+        <li><a href="#cookies">5. Cookies and Similar Technologies</a></li>
+        <li><a href="#how-we-use">6. How We Use Information</a></li>
+        <li><a href="#third-party">7. Third-Party Services and AI Providers</a></li>
+        <li><a href="#storage-retention">8. Data Storage and Retention</a></li>
+        <li><a href="#security">9. Data Security</a></li>
+        <li><a href="#sharing">10. Information Sharing</a></li>
+        <li><a href="#your-rights">11. User Rights</a></li>
+        <li><a href="#children">12. Children's Privacy</a></li>
+        <li><a href="#transfers">13. International Data Transfers</a></li>
+        <li><a href="#changes">14. Changes to This Policy</a></li>
+        <li><a href="#contact">15. Contact Information</a></li>
+      </ol>
+    </aside>
+
+    <main class="legal-doc">
+      <h1>Privacy Policy</h1>
+      <p class="legal-updated">Last updated: November 19, 2026</p>
+
+      <div class="notice"><strong>How to read this page.</strong> This policy describes how <em>this particular instance</em> of Lumina AI works: messages you send are processed by our AI provider to generate responses, and your conversation history is saved in your own browser. Bracketed placeholders like <span class="placeholder">[OPERATOR NAME]</span> must be filled in by the person operating this service before it is made public. We do not claim compliance with any specific regulation, because that depends on where and how the service is deployed.</div>
+
+      <h2 id="introduction">1. Introduction</h2>
+      <p>This Privacy Policy explains what information the Lumina AI chat application ("the Service", "we", "us") collects and how it is used. It applies to anyone who uses the Service. By using the Service you acknowledge this policy. The Service is operated by <span class="placeholder">[OPERATOR NAME]</span>, based at <span class="placeholder">[OPERATOR ADDRESS]</span>.</p>
+
+      <h2 id="information-we-collect">2. Information We Collect</h2>
+      <p>We keep data collection minimal. The application does <strong>not</strong> run analytics trackers, advertising pixels, or third-party behavioral monitoring as configured in this codebase.</p>
+      <ul>
+        <li><strong>Messages you send:</strong> the content of your prompts and any previous turns in the same conversation, transmitted to our server and relayed to our AI provider (see Section 4).</li>
+        <li><strong>Browser storage:</strong> conversations, your theme preference, sidebar state, Enter-to-send preference, and your cookie consent choice are stored in your browser's <code>localStorage</code> on your device. We do not receive copies of this data.</li>
+        <li><strong>Technical data:</strong> our server processes your IP address transiently to apply rate limits and could record basic request logs (errors). We do not build advertising profiles.</li>
+      </ul>
+
+      <h2 id="information-you-provide">3. Information You Provide</h2>
+      <p>You may voluntarily type anything into the chat, including personal information. Avoid entering passwords, payment card numbers, government IDs, or other secrets you would not want relayed to a third-party AI provider. The Service does not ask for your name, email, or password, and there is no account system in this codebase.</p>
+
+      <h2 id="chat-ai-processing">4. Chat Messages and AI Processing</h2>
+      <p>When you send a message, the text of your conversation is sent from your browser to our backend over HTTPS, and our backend forwards it to <strong>Groq</strong>, our AI inference provider (<span class="placeholder">[GROQ DATA PROCESSING CIRCUIT / DPA LINK]</span>), to generate a response. The AI response is streamed back to your browser. The content of your prompts may be processed and temporarily retained by Groq according to its own terms and privacy policy, which we encourage you to review. We do not control Groq's internal processing and make no guarantee about it beyond what our agreement with them provides.</p>
+
+      <h2 id="cookies">5. Cookies and Similar Technologies</h2>
+      <p>The application uses browser <code>localStorage</code> rather than tracking cookies for chat history and preferences. Our cookie consent banner lets you choose between:</p>
+      <ul>
+        <li><strong>Essential</strong> — required for the app to function (conversation storage, consent record). Always on.</li>
+        <li><strong>Functional</strong> — remembers preferences such as theme and sidebar state. Optional.</li>
+        <li><strong>Analytics</strong> — anonymous usage statistics. <em>Not currently configured in this codebase.</em></li>
+        <li><strong>Marketing</strong> — advertising and retargeting. <em>Not used.</em></li>
+      </ul>
+      <p>Non-essential categories do not run before you consent. You can change your choice anytime via <strong>Cookie Settings</strong> in the footer or in Settings. We do not add analytics or marketing trackers unless they are actually installed — currently they are not.</p>
+
+      <h2 id="how-we-use">6. How We Use Information</h2>
+      <ul>
+        <li>To generate AI responses to your messages (relaying to Groq).</li>
+        <li>To show your conversation history on your device and maintain your session.</li>
+        <li>To protect the service from abuse (rate limiting by IP).</li>
+        <li>To remember your preferences and cookie choices.</li>
+      </ul>
+
+      <h2 id="third-party">7. Third-Party Services and AI Providers</h2>
+      <p><strong>Groq, Inc.</strong> — AI inference. Receives the conversation text you send. Governed by Groq's terms and privacy policy (<span class="placeholder">[LINK TO GROQ TERMS / PRIVACY]</span>).</p>
+      <p><strong>Google Fonts</strong> — delivers the typefaces used by the site. Your browser connects to Google's servers when loading the page.</p>
+      <p><strong>cdnjs (Cloudflare)</strong> — hosts front-end libraries (marked, DOMPurify, highlight.js). Your browser connects to Cloudflare's CDN when loading those assets.</p>
+      <p>We do not sell your data to data brokers or advertisers.</p>
+
+      <h2 id="storage-retention">8. Data Storage and Retention</h2>
+      <ul>
+        <li><strong>On your device:</strong> conversations persist in <code>localStorage</code> until you delete them, use "Clear conversation history" in Settings, or clear your browser data. There is no server-side conversation database in this deployment.</li>
+        <li><strong>In transit / transiently on our server:</strong> messages pass through our server for the duration of the request. We do not persist chat content to a database.</li>
+        <li><strong>At the AI provider:</strong> Groq may retain prompts per its retention policy (<span class="placeholder">[GROQ RETENTION PERIOD — e.g., zero data retention if configured / X days]</span>). Contact Groq or see their documentation for current practice.</li>
+        <li><strong>Operator logs:</strong> error logs are retained <span class="placeholder">[OPERATOR RETENTION PERIOD — e.g., 30 days]</span> and contain no message content by design.</li>
+      </ul>
+
+      <h2 id="security">9. Data Security</h2>
+      <p>The backend proxies all AI requests, validates and length-limits input, rate-limits requests, sets security headers (including a Content-Security-Policy), and restricts cross-origin access to configured origins. Secrets are read from server-side environment variables and are never sent to the browser. No method of transmission or storage is 100% secure; we do not warrant absolute security.</p>
+
+      <h2 id="sharing">10. Information Sharing</h2>
+      <p>We share message content only with the sub-processors needed to run the service (Groq). We may disclose information if required by law, or to protect the rights and safety of users and the public. We do not share chat content with advertisers. If the service is operated under different terms in the future, this policy will be updated first.</p>
+
+      <h2 id="your-rights">11. User Rights</h2>
+      <p>Because conversations are stored on your device, you can always view, export (by copying), or delete your data yourself using the app's controls. Depending on your jurisdiction you may also have rights to access, rectify, erase, restrict, port, or object to processing of personal data held by us. To exercise any of these rights, contact <span class="placeholder">[OPERATOR CONTACT EMAIL]</span>. We respond within <span class="placeholder">[OPERATOR SLA — e.g., 30 days]</span>. We do not control <code>localStorage</code> on your device once set, except through your own browser actions or the app's clear-history function.</p>
+
+      <h2 id="children">12. Children's Privacy</h2>
+      <p>The Service is not directed to children under 13 (or the minimum age required in your jurisdiction). We do not knowingly collect personal information from children. If you believe a child has provided us information, contact <span class="placeholder">[OPERATOR CONTACT EMAIL]</span> and we will take appropriate steps.</p>
+
+      <h2 id="transfers">13. International Data Transfers</h2>
+      <p>Your messages are transmitted to Groq's infrastructure, which may be located outside your country. By using the Service you consent to this transfer. Details of where Groq processes data and any applicable transfer safeguards are available in Groq's documentation (<span class="placeholder">[GROQ DPA / DATA RESIDENCY LINK]</span>).</p>
+
+      <h2 id="changes">14. Changes to This Policy</h2>
+      <p>We may update this policy from time to time. Material changes will be indicated by updating the "Last updated" date above and, where practicable, through an in-app notice. Continued use after changes take effect constitutes acceptance of the revised policy.</p>
+
+      <h2 id="contact">15. Contact Information</h2>
+      <p>For privacy questions or requests:</p>
+      <ul>
+        <li>Operator: <span class="placeholder">[OPERATOR NAME]</span></li>
+        <li>Address: <span class="placeholder">[OPERATOR ADDRESS]</span></li>
+        <li>Email: <span class="placeholder">[OPERATOR CONTACT EMAIL]</span></li>
+      </ul>
+    </main>
+  </div>
+
+  <footer class="legal-footer">
+    <span>© 2026 Lumina AI</span>
+    <a href="/">Home</a>
+    <a href="/terms-and-conditions">Terms &amp; Conditions</a>
+    <a href="mailto:[OPERATOR CONTACT EMAIL]">Contact</a>
+  </footer>
+</body>
+</html>
