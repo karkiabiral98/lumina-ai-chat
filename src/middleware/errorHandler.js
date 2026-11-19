@@ -1,0 +1,18 @@
+// Final error handler: generic response, error message logged server-side
+// (never stack traces / internals to the client).
+// eslint-disable-next-line no-unused-vars
+function errorHandler(err, req, res, next) {
+  console.error('Unhandled error:', err && err.message ? err.message : err);
+  if (res.headersSent) return res.end();
+  // Body-parser errors carry a `status`/`type` — map them so an oversized
+  // payload gets a 413 instead of a misleading 500.
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'File data exceeds the size limit.' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON body.' });
+  }
+  res.status(500).json({ error: 'Server error. Please try again later.' });
+}
+
+module.exports = errorHandler;

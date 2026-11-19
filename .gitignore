@@ -1,2 +1,5 @@
 node_modules
 .env
+# App data (SQLite, uploads, logs)
+data/
+.tmp-test/
