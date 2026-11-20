@@ -25,7 +25,7 @@
     <h1>Welcome back</h1>
     <p class="auth-sub">Sign in to pick up your conversations.</p>
     <div id="auth-message" class="auth-error" hidden></div>
-    <form id="login-form" novalidate>
+    <form id="login-form" method="post" action="/api/auth/login" novalidate>
       <div class="auth-field">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" class="text-input" autocomplete="email" required maxlength="254">
@@ -44,20 +44,6 @@
     </div>
   </main>
   <script src="/auth.js"></script>
-  <script>
-    wireAuthForm('login-form', 'auth-message', async (form, show) => {
-      const button = form.querySelector('button[type="submit"]');
-      if (button) button.disabled = true;
-      const { ok, data } = await authRequest('/api/auth/login', {
-        email: form.email.value,
-        password: form.password.value,
-      });
-      if (!ok) {
-        show('error', (data && data.error) || 'Could not sign you in. Try again.');
-        return;
-      }
-      window.location.assign(redirectTarget());
-    });
-  </script>
+  <script src="/login.js"></script>
 </body>
 </html>

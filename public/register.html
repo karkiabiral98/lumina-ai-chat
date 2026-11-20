@@ -25,7 +25,7 @@
     <h1>Create your account</h1>
     <p class="auth-sub">Free to start. Your conversations stay private to you.</p>
     <div id="auth-message" class="auth-error" hidden></div>
-    <form id="register-form" novalidate>
+    <form id="register-form" method="post" action="/api/auth/register" novalidate>
       <div class="auth-field">
         <label for="display-name">Name</label>
         <input id="display-name" name="displayName" type="text" class="text-input" autocomplete="name" maxlength="60" placeholder="Alex Rivera">
@@ -46,21 +46,6 @@
     <div class="auth-meta"><a href="/terms-and-conditions">Terms</a> &nbsp;·&nbsp; <a href="/privacy-policy">Privacy Policy</a></div>
   </main>
   <script src="/auth.js"></script>
-  <script>
-    wireAuthForm('register-form', 'auth-message', async (form, show) => {
-      const button = form.querySelector('button[type="submit"]');
-      if (button) button.disabled = true;
-      const { ok, data } = await authRequest('/api/auth/register', {
-        email: form.email.value,
-        password: form.password.value,
-        displayName: form.displayName.value,
-      });
-      if (!ok) {
-        show('error', (data && data.error) || 'Could not create your account. Try again.');
-        return;
-      }
-      window.location.assign(redirectTarget());
-    });
-  </script>
+  <script src="/register.js"></script>
 </body>
-</html>
+</html> 
