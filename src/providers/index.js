@@ -7,7 +7,6 @@ const config = require('../config');
 // key; `vision: true` marks models that accept image inputs (used by P6).
 const MODEL_CATALOG = [
   { id: 'openai/gpt-oss-120b', provider: 'groq', label: 'GPT-OSS 120B (Groq)', vision: false },
-  { id: 'llama-3.3-70b-versatile', provider: 'groq', label: 'Llama 3.3 70B (Groq)', vision: false },
   { id: 'openrouter/free', provider: 'openrouter', label: 'OpenRouter Free', vision: false },
   { id: 'openrouter/auto', provider: 'openrouter', label: 'OpenRouter Auto', vision: true },
   { id: 'gemini-2.0-flash', provider: 'gemini', label: 'Gemini 2.0 Flash', vision: true },

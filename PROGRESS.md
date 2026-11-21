@@ -205,6 +205,18 @@ HOUSEKEEPING (needs attention, not mine to fix):
 
 ## P4 — Accounts: register/login/logout/me/settings/delete + user isolation — DONE (code + API-verified 2026-11-19)
 
+### Task 1 — CSP: moved forgot/reset inline scripts to external JS (2026-11-21)
+- Created `public/forgot-password.js` and `public/reset-password.js`, moved the inline `<script>` bodies from `public/forgot-password.html` and `public/reset-password.html` respectively (same pattern as `login.js`/`register.js`).
+- Added `method="post" action="/api/auth/forgot-password"` to `#forgot-form` and `method="post" action="/api/auth/reset-password"` to `#reset-form` so a blocked script can never leak form values into the URL.
+- Grep sweep of `public/*.html` for inline `<script>` / `onclick=`: all HTML files now reference only external scripts (`/auth.js`, `/login.js`, `/register.js`, `/forgot-password.js`, `/reset-password.js`, `/script.js`, plus CDN libs for `marked`/`DOMPurify`/highlight.js). No inline event handlers remain anywhere.
+- `index.html` already clean.
+
+### Task 2 — Llama 3.3 70B (Groq) removed from model catalog (2026-11-21)
+- Removed `{ id: 'llama-3.3-70b-versatile', provider: 'groq', label: 'Llama 3.3 70B (Groq)', vision: false }` from the model catalog in `src/providers/index.js`.
+- The UI at `POST /api/models` now returns only 5 models (was 6). Unconfigured providers still show as `enabled: false / unavailable` in the dropdown, matching the expected behavior (key-gating, not code-removal).
+- No remaining `llama` references anywhere in the codebase.
+
+
 What changed:
 - Installed `argon2@^0.45.2` (argon2id). Works natively on this machine;
   scrypt fallback NOT needed.
