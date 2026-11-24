@@ -1,12 +1,11 @@
-import { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery } from '../services/chatService.js';
-import { parse, chatBody } from '../validation/schemas.js';
-import { insertUsage } from '../db/users.js';
-import { isSearchConfigured, searchDisabledReason, searchWeb } from '../services/searchService.js';
-import attachments from '../db/attachments.js';
-import uploadService from '../services/uploadService.js';
-import asyncHandler from '../utils/asyncHandler.js';
-
-import { listModels } from '../providers/index.js';
+const { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery } = require('../services/chatService.js');
+const { parse, chatBody } = require('../validation/schemas.js');
+const { insertUsage } = require('../db/users.js');
+const { isSearchConfigured, searchDisabledReason, searchWeb } = require('../services/searchService.js');
+const attachments = require('../db/attachments.js');
+const uploadService = require('../services/uploadService.js');
+const asyncHandler = require('../utils/asyncHandler.js');
+const { listModels } = require('../providers/index.js');
 const config = require('../config/index.js');
 
 function recordUsage(req, { providerName, model, usage, status }) {
@@ -251,4 +250,4 @@ const stream = asyncHandler(async (req, res) => {
 });
 
 
-export { models, chat, stream, searchStatus };
+module.exports = { models, chat, stream, searchStatus };
