@@ -1,5 +1,5 @@
 // OpenRouter provider — OpenAI-compatible. Enabled only when OPENROUTER_API_KEY is set.
-const { createOpenAICompatProvider } = require('./openaiCompat');
+const { createOpenAICompatProvider } = require('./openaiCompat.js');
 
 const provider = createOpenAICompatProvider({
   name: 'openrouter',

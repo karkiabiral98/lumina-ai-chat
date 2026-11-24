@@ -3,7 +3,7 @@
 //   isConfigured(): boolean
 //   chat(messages): Promise<{ reply, usage? }>
 //   stream(messages, { onDelta, signal }): Promise<{ reply, usage? }>
-//   listModels?(): Promise<ModelInfo[]>
+const config = require('../config/index.js');
 // Errors thrown by providers carry a `providerStatus` number when a provider
 // response was received; the error text itself is generic and safe to log.
 

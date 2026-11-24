@@ -4,7 +4,7 @@
 // The key stays server-side. Never logged, never sent to the browser.
 // On failure we throw a generic Error with code 'SEARCH_UNAVAILABLE' — the
 // chat flow catches it and answers without search results rather than dying.
-const config = require('../config');
+const config = require('../config/index.js');
 
 const TIMEOUT_MS = 15000;
 
@@ -132,4 +132,4 @@ function buildSearchContext(results) {
   ].join('\n');
 }
 
-module.exports = { isSearchConfigured, searchDisabledReason, searchWeb, buildSearchContext, SearchError };
+module.exports = { SearchError, isSearchConfigured, searchDisabledReason, searchTavily, searchBrave, searchWeb, buildSearchContext };

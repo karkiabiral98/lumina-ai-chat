@@ -1,8 +1,9 @@
 // Chat use-case layer shared by the streaming and non-streaming endpoints.
-const providers = require('../providers');
+const providers = require('../providers/index.js');
 const { getProviderForModel } = providers;
-const { buildSearchContext } = require('./searchService');
-const config = require('../config');
+const { buildSearchContext } = require('./searchService.js');
+const config = require('../config/index.js');
+const { formatTodayBs } = require('../utils/nepaliDate.js');
 
 // Only these roles may come from the client/history. A client-supplied
 // "system" message would otherwise get system-level authority.
@@ -28,8 +29,9 @@ function buildSystemPrompt() {
     'Reply in the language the user writes in. If the user writes Nepali (in Devanagari or Roman letters), reply in proper Nepali, not Hindi.',
     `Current date and time in Nepal (Asia/Kathmandu): ${fmt('Asia/Kathmandu')}.`,
     `Current date and time in UTC: ${fmt('UTC')}.`,
+    `Today's Nepali (BS) date: ${formatTodayBs()}.`,
     'For any question about today, the date, the day or the time, use only the values above. Never guess.',
-    'If asked for the Nepali (BS) date, do NOT state any BS date. Say you cannot calculate the BS date reliably and the user should check a Nepali calendar. Then give the AD date above.',
+    'If asked for the Nepali (BS) date, give the BS date above. Never guess or calculate it yourself.',
   ].join('\n');
 }
 
@@ -114,26 +116,39 @@ function buildFileNote(attachments) {
 // - unknown id   -> { unknownModel: true } (callers turn this into a 400;
 //                   we never silently bill the default provider)
 // - known id     -> that provider, with the catalog model id + catalog entry
-function resolveProvider(modelId) {
+async function resolveProvider(modelId) {
   if (!modelId) {
-    const provider = providers.getProvider();
+    const provider = await providers.getProvider();
     if (!provider) return { provider: null, model: undefined, entry: null };
     return { provider, model: undefined, entry: null };
   }
-  const { provider, model, entry } = getProviderForModel(modelId);
+  const { provider, model, entry } = await getProviderForModel(modelId);
   if (!entry) return { provider: null, model: null, unknownModel: true, entry: null };
+
+  // Special handling for "auto" (router) model: if router is not configured,
+  // return a clear error that the router is offline rather than silently falling back.
+  if (modelId === 'auto' && entry.provider === 'router') {
+    if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
+      return { provider: null, model: null, routerOffline: true, entry };
+    }
+  }
+
   return { provider, model, entry };
 }
 
 function errorStatus(err) {
   if (err && err.code === 'PROVIDER_NOT_CONFIGURED') return 503;
   if (err && err.code === 'PROVIDER_UNAVAILABLE') return 502;
+  if (err && err.code === 'ROUTER_OFFLINE') return 503;
   return 500;
 }
 
 function safeClientMessage(err) {
   if (err && (err.code === 'PROVIDER_NOT_CONFIGURED' || err.code === 'PROVIDER_UNAVAILABLE')) {
     return err.message;
+  }
+  if (err && err.code === 'ROUTER_OFFLINE') {
+    return 'The AI router is currently unavailable. Please select a different model or try again later.';
   }
   return 'Server error. Please try again later.';
 }
@@ -146,5 +161,5 @@ module.exports = {
   errorStatus,
   safeClientMessage,
   resolveProvider,
-  getProvider: providers.getProvider,
+  getProvider: providers.getProvider
 };

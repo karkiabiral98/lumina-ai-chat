@@ -1,12 +1,13 @@
-const { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery } = require('../services/chatService');
-const { parse, chatBody } = require('../validation/schemas');
-const { insertUsage } = require('../db/users');
-const { isSearchConfigured, searchDisabledReason, searchWeb } = require('../services/searchService');
-const attachments = require('../db/attachments');
-const uploadService = require('../services/uploadService');
-const asyncHandler = require('../utils/asyncHandler');
+import { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery } from '../services/chatService.js';
+import { parse, chatBody } from '../validation/schemas.js';
+import { insertUsage } from '../db/users.js';
+import { isSearchConfigured, searchDisabledReason, searchWeb } from '../services/searchService.js';
+import attachments from '../db/attachments.js';
+import uploadService from '../services/uploadService.js';
+import asyncHandler from '../utils/asyncHandler.js';
 
-const { listModels } = require('../providers');
+import { listModels } from '../providers/index.js';
+const config = require('../config/index.js');
 
 function recordUsage(req, { providerName, model, usage, status }) {
   try {
@@ -21,15 +22,68 @@ function recordUsage(req, { providerName, model, usage, status }) {
   } catch { /* usage logging must never break the request */ }
 }
 
+// In-memory cache for router models (60s TTL)
+let routerModelsCache = null;
+let routerModelsCacheTime = 0;
+const ROUTER_MODELS_TTL_MS = 60 * 1000;
+const ROUTER_MODELS_TIMEOUT_MS = 3000;
+
+// Fetch models from the FreeLLMAPI router with 3s timeout.
+// Returns array of { id, name, context_length, ... } or null on failure.
+async function fetchRouterModels() {
+  const now = Date.now();
+  if (routerModelsCache && now - routerModelsCacheTime < ROUTER_MODELS_TTL_MS) {
+    return routerModelsCache;
+  }
+  const baseUrl = process.env.ROUTER_BASE_URL || 'https://api.freellmapi.com/v1/chat/completions';
+  // Router models endpoint is typically at /v1/models
+  const modelsUrl = baseUrl.replace(/\/chat\/completions$/, '') + '/models';
+  const apiKey = process.env.ROUTER_API_KEY || '';
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ROUTER_MODELS_TIMEOUT_MS);
+  try {
+    const res = await fetch(modelsUrl, {
+      headers: { 'Authorization': `Bearer ${apiKey}` },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const models = Array.isArray(data?.data) ? data.data : [];
+    routerModelsCache = models;
+    routerModelsCacheTime = now;
+    return models;
+  } catch {
+    clearTimeout(timeout);
+    return null;
+  }
+}
+
 // GET /api/models — ids, labels, availability. Never exposes keys.
+// For the "auto" (router) model, enriches the catalog with live models from the router.
 const models = asyncHandler(async (req, res) => {
-  res.json({ models: listModels() });
+  const catalog = await listModels();
+  // If the router is configured and is the default provider, try to enrich the "auto" entry
+  const routerEntry = catalog.find(m => m.id === 'auto' && m.provider === 'router');
+  if (routerEntry) {
+    const routerModels = await fetchRouterModels();
+    if (routerModels && routerModels.length) {
+      // Enrich the router entry with the live model list
+      routerEntry.routerModels = routerModels.map(m => ({
+        id: m.id,
+        name: m.name || m.id,
+        contextLength: m.context_length || null,
+      }));
+    }
+  }
+  res.json({ models: catalog });
 });
 
 // GET /api/search-status — whether the web-search toggle is usable. Never exposes the key.
 const searchStatus = asyncHandler(async (req, res) => {
   if (isSearchConfigured()) {
-    res.json({ enabled: true, provider: require('../config').searchProvider });
+    res.json({ enabled: true, provider: config.searchProvider });
     return;
   }
   res.json({ enabled: false, reason: searchDisabledReason() });
@@ -92,8 +146,11 @@ const chat = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
 
-  const { provider, model, unknownModel, entry } = resolveProvider(data.model);
+  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
+  if (routerOffline) {
+    return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
+  }
   const effectiveModel = model || (provider && provider.model);
   if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
     recordUsage(req, { providerName: provider ? provider.name : 'unknown', model: effectiveModel, status: 'not_configured' });
@@ -121,8 +178,11 @@ const stream = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
 
-  const { provider, model, unknownModel, entry } = resolveProvider(data.model);
+  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
+  if (routerOffline) {
+    return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
+  }
   const effectiveModel = model || (provider && provider.model);
   const providerName = provider ? provider.name : 'unknown';
   if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
@@ -191,4 +251,4 @@ const stream = asyncHandler(async (req, res) => {
 });
 
 
-module.exports = { models, chat, stream, searchStatus };
+export { models, chat, stream, searchStatus };

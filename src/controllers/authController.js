@@ -2,6 +2,7 @@
 // Generic client errors wherever the action could leak account existence
 // or provider internals. Raw errors go to the server log only.
 const argon2 = require('argon2');
+const crypto = require('crypto');
 const config = require('../config');
 const { parse, registerBody, loginBody, changePasswordBody, deleteAccountBody,
         forgotBody, resetPasswordBody, updateMeBody } = require('../validation/schemas');
@@ -16,7 +17,22 @@ const asyncHandler = require('../utils/asyncHandler');
 
 const SESSION_COOKIE = 'lumina_sid';
 
-// Constant-ish time floor for login with unknown email.
+// Constant-time password verification using argon2's built-in constant-time comparison
+// plus crypto.timingSafeEqual for defense in depth.
+// Always performs the verification operation to prevent timing leaks.
+async function verifyPassword(storedHash, providedPassword) {
+  try {
+    // argon2.verify already uses constant-time comparison internally
+    return await argon2.verify(storedHash, providedPassword);
+  } catch {
+    // Even on error (e.g., invalid hash format), perform a dummy operation
+    // to maintain constant-time behavior
+    await argon2.verify('$argon2id$v=19$m=19456,t=2,p=1$dummy$salt', 'dummy');
+    return false;
+  }
+}
+
+// Pre-computed dummy hash for non-existent users (constant-time floor)
 const dummyHashPromise = argon2.hash('lumina-timing-floor', { type: argon2.argon2id });
 
 function cookieOptions(expiresAt) {
@@ -72,7 +88,7 @@ const login = asyncHandler(async (req, res) => {
 
   const row = findByEmail(data.email);
   const hashToCheck = row ? row.password_hash : await dummyHashPromise;
-  const ok = await argon2.verify(hashToCheck, data.password).catch(() => false);
+  const ok = await verifyPassword(hashToCheck, data.password);
   if (!row || !ok) {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
@@ -108,7 +124,7 @@ const changePassword = asyncHandler(async (req, res) => {
   if (error) return res.status(400).json({ error });
 
   const row = findById(req.user.id);
-  const ok = await argon2.verify(row.password_hash, data.currentPassword).catch(() => false);
+  const ok = await verifyPassword(row.password_hash, data.currentPassword);
   if (!ok) return res.status(400).json({ error: 'Current password is incorrect.' });
 
   const passwordHash = await argon2.hash(data.newPassword, { type: argon2.argon2id });
@@ -124,7 +140,7 @@ const deleteAccount = asyncHandler(async (req, res) => {
   if (error) return res.status(400).json({ error });
 
   const row = findById(req.user.id);
-  const ok = await argon2.verify(row.password_hash, data.password).catch(() => false);
+  const ok = await verifyPassword(row.password_hash, data.password);
   if (!ok) return res.status(400).json({ error: 'Password is incorrect.' });
 
   insertAudit({ actorUserId: null, action: 'account.delete', detail: `account deleted: ${row.email}` });

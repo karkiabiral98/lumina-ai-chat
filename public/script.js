@@ -820,7 +820,8 @@ function renderMessages() {
 const EXAMPLE_PROMPTS = [
   'Explain how neural networks learn — in simple terms.',
   'Help me draft a professional email asking for a deadline extension.',
-  'Give me a 7-day plan to build a daily writing habit.'
+  'Give me a 7-day plan to build a daily writing habit.',
+  'नेपालको इतिहासको संक्षिप्त परिचय दिनुहोस्।'
 ];
 function renderEmptyState() {
   const emptyState = document.createElement('div');
@@ -1156,7 +1157,7 @@ function enterToSend() {
 }
 function autoGrow() {
   input.style.height = 'auto';
-  input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+  input.style.height = Math.min(input.scrollHeight, 160) + 'px';
 }
 input.addEventListener('input', autoGrow);
 input.addEventListener('keydown', (e) => {

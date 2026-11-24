@@ -1,6 +1,6 @@
 // Google Gemini provider — via Google's OpenAI-compatible endpoint.
 // Enabled only when GEMINI_API_KEY is set.
-const { createOpenAICompatProvider } = require('./openaiCompat');
+const { createOpenAICompatProvider } = require('./openaiCompat.js');
 
 const provider = createOpenAICompatProvider({
   name: 'gemini',

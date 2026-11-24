@@ -2,10 +2,11 @@
 // what's required, and never exposes secrets to routes except through
 // server-side handles. Nothing in here is serialized to clients.
 require('dotenv').config();
-
 const path = require('path');
 
 const isProd = process.env.NODE_ENV === 'production';
+
+const dbPath = process.env.DB_PATH || path.join(__dirname, '..', '..', 'data', 'lumina.db');
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ||
   'http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001')
@@ -21,10 +22,11 @@ module.exports = {
   rateWindowMs: 60 * 1000,
 
   // SQLite file location. Use ':memory:' for tests.
-  dbPath: process.env.DB_PATH || path.join(__dirname, '..', '..', 'data', 'lumina.db'),
+  dbPath,
 
   // AI provider selection. AI_PROVIDER selects the module in src/providers/.
-  aiProvider: (process.env.AI_PROVIDER || 'groq').toLowerCase(),
+  // Default is 'router' (FreeLLMAPI). Falls back to 'groq' if router not configured.
+  aiProvider: (process.env.AI_PROVIDER || 'router').toLowerCase(),
   providerUrl: process.env.AI_PROVIDER_URL || 'https://api.groq.com/openai/v1/chat/completions',
   providerModel: process.env.AI_MODEL || 'openai/gpt-oss-120b',
   // Key is used only server-side. Never logged, never sent to the browser.

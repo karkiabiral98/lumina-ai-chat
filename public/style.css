@@ -1,24 +1,24 @@
 :root {
-  /* Light theme */
+  /* Light theme - per REDESIGN.md spec */
   --bg-primary: #F6F1E7;
   --bg-secondary: #EFE8DB;
   --bg-tertiary: #E6DDD0;
   --surface-elevated: #FFFDF7;
 
-  --text-primary: #2F2820;
+  --text-primary: #3B332B;
   --text-secondary: #574E44;
   --text-muted: #6E655A;
 
   --accent-primary: #2F4A3A;
   --accent-primary-hover: #263D30;
   --accent-on-primary: #F6F1E7;
-  --accent-secondary: #B4573A;
-  --accent-secondary-hover: #9C4A32;
+  --accent-secondary: #C4704F;
+  --accent-secondary-hover: #B4573A;
 
   --bubble-user-bg: #2F4A3A;
   --bubble-user-text: #F6F1E7;
   --bubble-bot-bg: #FFFDF7;
-  --bubble-bot-text: #2F2820;
+  --bubble-bot-text: #3B332B;
   --bubble-bot-border: #E0D5C6;
 
   --danger: #A33B2E;
@@ -28,11 +28,11 @@
   --error-text: #7A2418;
   --error-border: #E2B6AC;
 
-  --shadow-soft: 0 2px 8px rgba(47, 40, 32, 0.08), 0 1px 3px rgba(47, 40, 32, 0.06);
-  --shadow-medium: 0 4px 16px rgba(47, 40, 32, 0.10), 0 2px 6px rgba(47, 40, 32, 0.08);
-  --shadow-layered: 0 10px 30px rgba(47, 40, 32, 0.16), 0 4px 12px rgba(47, 40, 32, 0.10);
+  --shadow-soft: 0 2px 8px rgba(59, 51, 43, 0.08), 0 1px 3px rgba(59, 51, 43, 0.06);
+  --shadow-medium: 0 4px 16px rgba(59, 51, 43, 0.10), 0 2px 6px rgba(59, 51, 43, 0.08);
+  --shadow-layered: 0 10px 30px rgba(59, 51, 43, 0.16), 0 4px 12px rgba(59, 51, 43, 0.10);
 
-  --radius-sm: 12px;
+  --radius-sm: 16px;
   --radius-md: 18px;
   --radius-lg: 24px;
   --radius-organic: 24px 24px 6px 24px;
@@ -62,8 +62,8 @@
   --accent-primary: #6FCF97;
   --accent-primary-hover: #8BE0AC;
   --accent-on-primary: #14251B;
-  --accent-secondary: #E8A87C;
-  --accent-secondary-hover: #F2BC96;
+  --accent-secondary: #C4704F;
+  --accent-secondary-hover: #B4573A;
 
   --bubble-user-bg: #2F4A3A;
   --bubble-user-text: #EAF5EE;
@@ -546,6 +546,7 @@ body {
   box-shadow: var(--shadow-medium);
 }
 [data-theme="light"] .welcome-badge { color: #DFF5E6; }
+[data-theme="dark"] .welcome-badge { color: #F2EDE3; }
 .welcome-title {
   font-family: var(--font-serif);
   font-size: clamp(1.6rem, 4vw, 2.15rem);
@@ -851,7 +852,7 @@ body {
   font-size: 0.98rem;
   line-height: 1.55;
   min-height: 26px;
-  max-height: 180px;
+  max-height: 160px;
   padding: 8px 0;
 }
 #input:focus { outline: none; }

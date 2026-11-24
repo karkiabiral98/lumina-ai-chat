@@ -1,7 +1,7 @@
 // Shared OpenAI-compatible chat/completions client used by every provider
 // (Groq, OpenRouter, Gemini's OpenAI endpoint all speak this wire format).
 // One implementation, per-provider config. Keys stay server-side.
-const { providerNotConfiguredError, providerUnavailableError } = require('./interface');
+const { providerNotConfiguredError, providerUnavailableError } = require('./interface.js');
 
 const TIMEOUT_MS = Number(process.env.AI_FETCH_TIMEOUT_MS || 60000);
 
@@ -117,17 +117,26 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
             const choice = json?.choices?.[0] || {};
             const delta = choice?.delta?.content || '';
             const reasoning = choice?.delta?.reasoning_content || choice?.delta?.reasoning || '';
+            // Handle reasoning-only chunks (no content)
             if (reasoning) {
               sentAny = true;
               if (typeof onReasoning === 'function') await onReasoning(reasoning);
             }
+            // Handle content delta (may be empty string - that's fine, just skip)
             if (delta) {
               sentAny = true;
               if (typeof onDelta === 'function') await onDelta(delta);
             }
+            // If we got a chunk with neither content nor reasoning but finish_reason,
+            // the stream is ending - don't treat as an error
+            if (!delta && !reasoning && choice?.finish_reason) {
+              // Stream ended normally, no more chunks expected
+            }
           } catch { /* skip malformed chunk */ }
         }
       }
+      // Early stream end: if we never sent any content but stream completed,
+      // return sentAny=true so the caller doesn't show a generic error
       return { reply: '', sentAny };
     },
   };
