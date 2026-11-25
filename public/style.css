@@ -1,25 +1,25 @@
 :root {
-  /* Light theme - per REDESIGN.md spec */
-  --bg-primary: #F6F1E7;
-  --bg-secondary: #EFE8DB;
-  --bg-tertiary: #E6DDD0;
-  --surface-elevated: #FFFDF7;
+  /* Light theme - new palette */
+  --bg-primary: #FAF8F5;
+  --bg-secondary: #F2EEE7;
+  --bg-tertiary: #9A8A70;
+  --surface-elevated: #FFFFFF;
 
-  --text-primary: #3B332B;
-  --text-secondary: #574E44;
-  --text-muted: #6E655A;
+  --text-primary: #2D2D3A;
+  --text-secondary: #5A5A6A;
+  --text-muted: #6A6A7A;
 
-  --accent-primary: #2F4A3A;
-  --accent-primary-hover: #263D30;
-  --accent-on-primary: #F6F1E7;
-  --accent-secondary: #C4704F;
-  --accent-secondary-hover: #B4573A;
+  --accent-primary: #3A6EA5;
+  --accent-primary-hover: #2D5A8A;
+  --accent-on-primary: #FFFFFF;
+  --accent-secondary: #E0A67D;
+  --accent-secondary-hover: #D49E82;
 
-  --bubble-user-bg: #2F4A3A;
-  --bubble-user-text: #F6F1E7;
-  --bubble-bot-bg: #FFFDF7;
-  --bubble-bot-text: #3B332B;
-  --bubble-bot-border: #E0D5C6;
+  --bubble-user-bg: #3A6EA5;
+  --bubble-user-text: #FFFFFF;
+  --bubble-bot-bg: #F2EEE7;
+  --bubble-bot-text: #2D2D3A;
+  --bubble-bot-border: #8A7A60;
 
   --danger: #A33B2E;
   --danger-bg: #F6E3DE;
@@ -28,17 +28,17 @@
   --error-text: #7A2418;
   --error-border: #E2B6AC;
 
-  --shadow-soft: 0 2px 8px rgba(59, 51, 43, 0.08), 0 1px 3px rgba(59, 51, 43, 0.06);
-  --shadow-medium: 0 4px 16px rgba(59, 51, 43, 0.10), 0 2px 6px rgba(59, 51, 43, 0.08);
-  --shadow-layered: 0 10px 30px rgba(59, 51, 43, 0.16), 0 4px 12px rgba(59, 51, 43, 0.10);
+  --shadow-soft: 0 2px 8px rgba(45, 45, 58, 0.08), 0 1px 3px rgba(45, 45, 58, 0.06);
+  --shadow-medium: 0 4px 16px rgba(45, 45, 58, 0.10), 0 2px 6px rgba(45, 45, 58, 0.08);
+  --shadow-layered: 0 10px 30px rgba(45, 45, 58, 0.12), 0 4px 12px rgba(45, 45, 58, 0.08);
 
   --radius-sm: 16px;
   --radius-md: 18px;
   --radius-lg: 24px;
   --radius-organic: 24px 24px 6px 24px;
 
-  --font-serif: 'Fraunces', Georgia, serif;
-  --font-sans: 'Nunito', system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: Inter, system-ui, sans-serif;
 
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
@@ -50,26 +50,28 @@
 }
 
 [data-theme="dark"] {
-  --bg-primary: #211F1B;
-  --bg-secondary: #292723;
-  --bg-tertiary: #33312C;
-  --surface-elevated: #2E2C27;
+  --bg-primary: #1A1A24;
+  --bg-secondary: #232330;
+  --bg-tertiary: #6A6A7A;
+  --surface-elevated: #1F1F2A;
 
-  --text-primary: #F2EDE3;
-  --text-secondary: #CFC6B6;
-  --text-muted: #A89F8E;
+  --text-primary: #F0F0F5;
+  --text-secondary: #C8C8D8;
+  --text-muted: #9A9AAB;
 
-  --accent-primary: #6FCF97;
-  --accent-primary-hover: #8BE0AC;
-  --accent-on-primary: #14251B;
-  --accent-secondary: #C4704F;
-  --accent-secondary-hover: #B4573A;
+  --accent-primary: #7BB3D9;
+  --accent-primary-hover: #9CC7E5;
+  --accent-on-primary: #0D1B2A;
+  --accent-secondary: #B87558;
+  --accent-secondary-hover: #B06A4E;
 
-  --bubble-user-bg: #2F4A3A;
-  --bubble-user-text: #EAF5EE;
-  --bubble-bot-bg: #292723;
-  --bubble-bot-text: #F2EDE3;
-  --bubble-bot-border: #3B3934;
+  --bubble-user-bg: #3A6EA5;
+  --bubble-user-text: #FFFFFF;
+  --bubble-bot-bg: #232330;
+  --bubble-bot-text: #F0F0F5;
+  --bubble-bot-border: #5A5A6A;
+
+  --accent-on-secondary: #2D2D3A;
 
   --danger: #E07856;
   --danger-bg: #3A2620;
@@ -80,7 +82,7 @@
 
   --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-medium: 0 4px 16px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --shadow-layered: 0 12px 32px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-layered: 0 12px 32px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
 
   --bg-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E");
 }
@@ -564,7 +566,7 @@ body {
 .examples {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   width: 100%;
   margin-top: 10px;
