@@ -1,5 +1,12 @@
 # Progress Report
 
+## Redesign Phase A — design tokens + chat shell (started 2026-11-26)
+
+**Status: Phase A COMPLETE (2026-11-26). Screenshots done in light+dark on PORT=3999; all 18 contrast pairs pass WCAG AA in both themes.**
+- Tokens: neutral light/dark palette in public/style.css `:root` + `[data-theme="dark"]` + `prefers-color-scheme` first-paint block; legacy aliases kept; zero hex/rgba outside token blocks; Inter self-hosted via pinned `@fontsource/inter` 5.3.0 → `public/vendor/fonts/` (CSP `font-src 'self'` already permitted).
+- Verification: `npm test` ×3 → 100 pass / 0 fail / 34 suites; `node --check` clean; contrast checker (alpha-composited) → 18/18 pairs AA in both themes; 3 screenshots captured (empty, table+code conversation, error banner + 390px sidebar) light & dark, 0 console errors.
+- Not committed: working tree has style.css, security.js (font-src), package.json/lock, vendor fonts, PROGRESS.md. User commits with the printed git commands.
+
 - **Model allowlist task (2026-11-26)**: `/api/models` now returns `{ models: [{id, label, enabled}] }` — Lumina Auto (`auto`) first, then only router models whose id is in `config/models.allowlist.json`; blocked words (claude/opus/sonnet/haiku/uncensored/unmoderated/guard/embed/rp/nymphaea/fusion) are stripped from ids, router names and allowlist display names, and allowlist ids missing from the live router list are skipped.
 - Chat and stream endpoints reject any requested model id not in the filtered allowlist with JSON 400 "Model not allowed."; missing/invalid allowlist file falls back to Lumina Auto only. Router list still cached 60 s. CSP unchanged, no new packages added by this task.
 - `tests/models.test.js`: 5 tests (Lumina Auto first, allowlist filtering, blocked words removed, 400 on non-allowlisted id, fallback when allowlist missing) + 4 model-resolution tests. `npm test` → 77 pass, 0 fail. `node --check` clean on all touched files.
