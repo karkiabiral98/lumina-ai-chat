@@ -2,6 +2,8 @@
 // Keys are read server-side only; the /api/models endpoint exposes ids and
 // availability, never keys.
 const config = require('../config/index.js');
+const fs = require('fs');
+const path = require('path');
 
 // Static catalog of the models the UI will offer. `provider` is the registry
 // key; `vision: true` marks models that accept image inputs (used by P6).
@@ -14,6 +16,33 @@ const MODEL_CATALOG = [
   { id: 'gemini-2.0-flash', provider: 'gemini', label: 'Gemini 2.0 Flash', vision: true },
   { id: 'gemini-2.5-flash', provider: 'gemini', label: 'Gemini 2.5 Flash', vision: true },
 ];
+
+// Models allowed through the local router, kept in a config file so the list
+// can change without a code change. Loaded once at module load; a missing or
+// broken file simply means no extra router models.
+const ALLOWLIST_PATH = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
+let routerAllowlist = [];
+try {
+  const raw = fs.readFileSync(ALLOWLIST_PATH, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) routerAllowlist = parsed;
+} catch { /* missing or unreadable file -> no extra router models */ }
+
+const routerAllowlistById = new Map(
+  routerAllowlist.filter(m => m && m.id).map(m => [m.id, m]),
+);
+
+function routerAllowlistEntry(modelId) {
+  const item = routerAllowlistById.get(modelId);
+  if (!item) return null;
+  return {
+    id: item.id,
+    provider: 'router',
+    label: item.display_name || item.id,
+    vision: true,
+    enabled: true,
+  };
+}
 
 const registry = {
   router: () => import('./router.js').then(m => m.default),
@@ -39,13 +68,31 @@ async function listModels() {
     const enabled = !!(provider && provider.isConfigured());
     return { id: m.id, provider: m.provider, label: m.label, vision: m.vision, enabled };
   }));
+
+  // Add allowlisted router models that are not already in the static catalog.
+  const knownIds = new Set(catalog.map(m => m.id));
+  for (const entry of routerAllowlist) {
+    if (!entry || !entry.id || knownIds.has(entry.id)) continue;
+    const provider = await getProviderById('router');
+    const enabled = !!(provider && provider.isConfigured());
+    catalog.push({
+      id: entry.id,
+      provider: 'router',
+      label: entry.display_name || entry.id,
+      vision: true,
+      enabled,
+    });
+  }
+
   return catalog;
 }
 
 // Resolve the provider module for a given model id from the catalog.
-// Falls back to the AI_PROVIDER-selected provider when the model is unknown.
+// Allowlisted router models are recognized too (they are not in the static
+// catalog, so they would otherwise count as "unknown"). Unknown ids fall
+// back to the AI_PROVIDER-selected provider.
 async function getProviderForModel(modelId) {
-  const entry = MODEL_CATALOG.find(m => m.id === modelId);
+  const entry = MODEL_CATALOG.find(m => m.id === modelId) || routerAllowlistEntry(modelId);
   if (!entry) {
     const provider = await getProvider();
     return { provider, model: config.providerModel, entry: null };

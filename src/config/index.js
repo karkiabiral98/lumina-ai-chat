@@ -1,7 +1,9 @@
 // Central configuration. Loads .env exactly once (dotenv), validates
 // what's required, and never exposes secrets to routes except through
 // server-side handles. Nothing in here is serialized to clients.
-require('dotenv').config();
+if (process.env.NODE_ENV !== 'test') {
+  require('dotenv').config();
+}
 const path = require('path');
 
 const isProd = process.env.NODE_ENV === 'production';

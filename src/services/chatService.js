@@ -125,9 +125,9 @@ async function resolveProvider(modelId) {
   const { provider, model, entry } = await getProviderForModel(modelId);
   if (!entry) return { provider: null, model: null, unknownModel: true, entry: null };
 
-  // Special handling for "auto" (router) model: if router is not configured,
-  // return a clear error that the router is offline rather than silently falling back.
-  if (modelId === 'auto' && entry.provider === 'router') {
+  // Any router-based model ("auto" or an allowlisted router id): if the router
+  // is not configured, say so clearly instead of silently falling back.
+  if (entry.provider === 'router') {
     if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
       return { provider: null, model: null, routerOffline: true, entry };
     }
@@ -158,16 +158,20 @@ async function getFallbackChain(modelId) {
     }
   }
 
-  // Add fallback providers in catalog order (excluding the requested one)
+  // Add fallback providers in catalog order (excluding the requested one).
+  // Only "Lumina Auto" may fall back across providers/models; a model the
+  // user picked explicitly must not silently switch to a different model.
   // Skip 'auto' (router) as a fallback since it's the first entry and we don't want recursive fallback
-  for (const entry of catalog) {
-    if (entry.id === modelId) continue; // skip requested
-    if (entry.id === 'auto') continue; // skip router as fallback
-    if (!entry.enabled) continue;
+  if (modelId === 'auto') {
+    for (const entry of catalog) {
+      if (entry.id === modelId) continue; // skip requested
+      if (entry.id === 'auto') continue; // skip router as fallback
+      if (!entry.enabled) continue;
 
-    const provider = await providers.getProviderById(entry.provider);
-    if (provider) {
-      chain.push({ provider, model: entry.id, entry, providerName: entry.provider });
+      const provider = await providers.getProviderById(entry.provider);
+      if (provider) {
+        chain.push({ provider, model: entry.id, entry, providerName: entry.provider });
+      }
     }
   }
 

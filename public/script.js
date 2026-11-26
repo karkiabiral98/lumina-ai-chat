@@ -58,6 +58,8 @@ function progressStop() { progressBar.classList.remove('active'); }
 const THEME_KEY = 'ai-chat-theme';
 let themeChoice = 'dark'; // dark | light | system
 
+/* ===== Model selection (merged, no duplicate) ===== */
+
 function resolvedTheme() {
   if (themeChoice === 'system') {
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -567,6 +569,8 @@ function renderSidebar() {
 }
 
 /* ===== Markdown rendering (marked -> DOMPurify -> highlight.js) ===== */
+// DOMPurify sanitizes the parsed HTML to prevent XSS attacks by stripping malicious tags (like <script> or event handlers).
+// Marked parses Markdown into HTML safely before DOMPurify cleans it, and highlight.js syntax-highlights code blocks.
 function renderMarkdown(text) {
   if (window.marked) {
     const raw = marked.parse(text, { gfm: true, breaks: true });
@@ -613,6 +617,7 @@ function formatTime(ts) {
     : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+/* ===== Model selection ===== */
 const MODEL_KEY = 'ai-chat:model';
 const ATTACH_MAX = 4;
 const ATTACH_MAX_BYTES = 4 * 1024 * 1024; // mirrors server default (UPLOAD_MAX_BYTES)
@@ -625,7 +630,7 @@ const ATTACH_ALLOWED_MIME = new Set([
 ]);
 // pending uploads for the NEXT message: { id?, name, mimeType, size, kind, extractedText, uploading? }
 let pendingAttachments = [];
-let selectedModel = '';   // empty = server default
+let selectedModel = 'auto';   // default to auto
 let modelCatalog = [];    // from GET /api/models
 
 function persistModelChoice() {
@@ -633,8 +638,8 @@ function persistModelChoice() {
   try { localStorage.setItem(MODEL_KEY, selectedModel); } catch { /* storage blocked */ }
 }
 function restoreModelChoice() {
-  if (!functionalAllowed()) return '';
-  try { return localStorage.getItem(MODEL_KEY) || ''; } catch { return ''; }
+  if (!functionalAllowed()) return 'auto';
+  try { return localStorage.getItem(MODEL_KEY) || 'auto'; } catch { return 'auto'; }
 }
 
 async function loadModels() {

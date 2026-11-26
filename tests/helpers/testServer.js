@@ -2,17 +2,21 @@
 const { createServer } = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+
+// Create a unique temp directory for THIS test server instance
+const testTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumina-test-'));
 
 // Set test environment BEFORE loading config/app
 process.env.NODE_ENV = 'test';
-process.env.DB_PATH = ':memory:';
+process.env.DB_PATH = path.join(testTmpDir, 'test.db');
 process.env.SESSION_TTL_MS = '86400000';
 process.env.ROUTER_BASE_URL = 'https://api.freellmapi.com/v1/chat/completions';
 process.env.ROUTER_API_KEY = 'test-router-key';
 process.env.ROUTER_MODEL = 'auto';
 process.env.ALLOWED_ORIGINS = 'http://localhost:3000';
 process.env.RATE_LIMIT = '100';
-process.env.UPLOAD_DIR = '';
+process.env.UPLOAD_DIR = testTmpDir;
 process.env.UPLOAD_MAX_BYTES = '1048576';
 
 // Load fresh app instance (config will pick up the test env vars)
@@ -21,9 +25,9 @@ const app = (appModule && typeof appModule === 'object' && appModule.default)
   ? appModule.default
   : appModule;
 
-// Create test database (in-memory SQLite)
+// Create test database (file-based SQLite in unique temp dir)
 const dbMod = require('../../src/db');
-dbMod.db = dbMod.createTestDatabase();
+dbMod.db = dbMod.createDatabase(process.env.DB_PATH);
 
 // HTTP test helper
 async function request(method, baseUrl, path, body = null, extraHeaders = {}) {
@@ -60,10 +64,18 @@ async function startServer() {
 
 async function close() {
   await new Promise(resolve => server.close(resolve));
-  // Clean up temp DB files
-  const tmpDir = path.join(__dirname, '..', '..', '.tmp-test');
-  if (fs.existsSync(tmpDir)) {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  // Close SQLite connection if exposed
+  if (dbMod.db && typeof dbMod.db.close === 'function') {
+    try { dbMod.db.close(); } catch (_) {}
+  }
+  // Clean up ONLY this instance's unique temp directory
+  if (fs.existsSync(testTmpDir)) {
+    try {
+      fs.rmSync(testTmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch (e) {
+      // Don't fail the test on cleanup issues, just warn
+      console.warn(`[testServer] cleanup warning: ${e.message}`);
+    }
   }
 }
 

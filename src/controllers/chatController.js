@@ -1,11 +1,11 @@
 const { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery, getFallbackChain, tryProviderChain, tryProviderChainStream } = require('../services/chatService.js');
 const { parse, chatBody } = require('../validation/schemas.js');
+const { listModels } = require('../providers/index.js');
 const { insertUsage } = require('../db/users.js');
 const { isSearchConfigured, searchDisabledReason, searchWeb } = require('../services/searchService.js');
 const attachments = require('../db/attachments.js');
 const uploadService = require('../services/uploadService.js');
 const asyncHandler = require('../utils/asyncHandler.js');
-const { listModels } = require('../providers/index.js');
 const config = require('../config/index.js');
 const path = require('path');
 const fs = require('fs');
@@ -15,6 +15,7 @@ function recordUsage(req, { providerName, model, usage, status }) {
     insertUsage({
       userId: req.user ? req.user.id : null,
       provider: providerName || 'unknown',
+    
       model: model || 'unknown',
       promptTokens: usage?.prompt_tokens ?? null,
       totalTokens: usage?.total_tokens ?? null,
@@ -79,31 +80,54 @@ async function fetchRouterModels() {
   }
 }
 
+// Blocked model names/ids — never shown in the dropdown or accepted in chat,
+// even if someone adds them to the allowlist file.
+const MODEL_BLOCK_PATTERN = /claude|opus|sonnet|haiku|uncensored|unmoderated|guard|embed|rp|nymphaea|fusion/i;
+
+function loadModelAllowlist() {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, '..', '..', 'config', 'models.allowlist.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(item => item && typeof item.id === 'string');
+  } catch {
+    // Missing or invalid allowlist file → no models besides Lumina Auto.
+    return [];
+  }
+}
+
+function isModelBlocked(id, displayName) {
+  return MODEL_BLOCK_PATTERN.test(String(id || '')) || MODEL_BLOCK_PATTERN.test(String(displayName || ''));
+}
+
+// Allowlisted ids that survive the blocked-word filter (used to reject chat requests).
+function allowedModelIdSet() {
+  return new Set(loadModelAllowlist().filter(a => !isModelBlocked(a.id, a.display_name)).map(a => a.id));
+}
+
 // GET /api/models — ids, labels, availability. Never exposes keys.
 // For the "auto" (router) model, enriches the catalog with live models from the router.
+// Returns { models: [{ id, label, enabled }] } for frontend compatibility.
 const models = asyncHandler(async (req, res) => {
-  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
-  let allowlist = [];
-  try {
-    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
-    allowlist = JSON.parse(allowlistData);
-  } catch (error) {
-    // If allowlist is missing or invalid, proceed with empty array
-  }
+  const allowlist = loadModelAllowlist().filter(a => !isModelBlocked(a.id, a.display_name));
+  const byId = new Map(allowlist.map(a => [a.id, a]));
 
-  const models = await fetchRouterModels();
-  const filteredModels = models.filter(model => {
-    const isAllowed = allowlist.some(allowed => allowed.id === model.id);
-    const isBlocked = /claude|opus|sonnet|haiku|uncensored|unmoderated|guard|embed|rp|nymphaea|fusion/i.test(model.name || model.id);
-    return isAllowed && !isBlocked;
-  });
+  // Only allowlisted ids that also exist in the live router list are shown;
+  // missing router entries are skipped.
+  const routerModels = await fetchRouterModels();
+  const filteredModels = routerModels.filter(model => byId.has(model.id) && !isModelBlocked(model.id, model.name));
 
   // Prepend Lumina Auto
-  const luminaAuto = { id: 'auto', display_name: 'Lumina Auto' };
-  const result = [luminaAuto, ...filteredModels.map(model => ({
-    id: model.id,
-    display_name: allowlist.find(a => a.id === model.id)?.display_name || model.name || model.id
-  }))];
+  const result = {
+    models: [
+      { id: 'auto', label: 'Lumina Auto', enabled: true },
+      ...filteredModels.map(model => ({
+        id: model.id,
+        label: byId.get(model.id).display_name || model.name || model.id,
+        enabled: true
+      }))
+    ]
+  };
 
   res.json(result);
 });
@@ -174,23 +198,21 @@ const chat = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
 
-  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
-  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
-  let allowlistIds = new Set();
-  try {
-    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
-    const allowlist = JSON.parse(allowlistData);
-    allowlistIds = new Set(allowlist.map(item => item.id));
-  } catch (error) {
-    // If allowlist is missing or invalid, proceed with empty set
-  }
+  // Normalize model: missing, empty, or "default" -> "auto" (Lumina Auto)
+  const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;
 
-  if (!allowlistIds.has(data.model)) {
+  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(modelId);
+  const allowedIds = allowedModelIdSet();
+
+  if (modelId !== 'auto' && !allowedIds.has(modelId)) {
     return res.status(400).json({ error: 'Model not allowed.' });
   }
 
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
   if (routerOffline) {
+    if (modelId !== 'auto') {
+      return res.status(503).json({ error: 'This model is not available right now, try Lumina Auto' });
+    }
     return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
   }
   const effectiveModel = model || (provider && provider.model);
@@ -204,7 +226,7 @@ const chat = asyncHandler(async (req, res) => {
   const { sources, searchUsed, searchNote } = await resolveSearch(req, data);
 
   // Build fallback chain
-  const chain = await getFallbackChain(data.model);
+  const chain = await getFallbackChain(modelId);
   if (!chain.length) {
     return res.status(503).json({ error: 'No AI providers are available.' });
   }
@@ -217,6 +239,13 @@ const chat = asyncHandler(async (req, res) => {
     res.json({ reply, reasoning, usage, model: usedModel, sources, searchUsed, searchNote, fallback });
   } catch (err) {
     recordUsage(req, { providerName: chain[0]?.providerName || 'unknown', model: effectiveModel, status: 'unavailable' });
+    // Explicit (non-auto) model failure: map PROVIDER_UNAVAILABLE to clear, truthful messages
+    if (modelId !== 'auto' && err && err.code === 'PROVIDER_UNAVAILABLE') {
+      if (err.providerStatus === 429) {
+        return res.status(429).json({ error: 'This model is busy, try again in a minute or use Lumina Auto' });
+      }
+      return res.status(503).json({ error: 'This model is not available right now, try Lumina Auto' });
+    }
     res.status(errorStatus(err)).json({ error: safeClientMessage(err) });
   }
 });
@@ -226,23 +255,21 @@ const stream = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
 
-  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
-  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
-  let allowlistIds = new Set();
-  try {
-    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
-    const allowlist = JSON.parse(allowlistData);
-    allowlistIds = new Set(allowlist.map(item => item.id));
-  } catch (error) {
-    // If allowlist is missing or invalid, proceed with empty set
-  }
+  // Normalize model: missing, empty, or "default" -> "auto" (Lumina Auto)
+  const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;
 
-  if (!allowlistIds.has(data.model)) {
+  const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(modelId);
+  const allowedIds = allowedModelIdSet();
+
+  if (modelId !== 'auto' && !allowedIds.has(modelId)) {
     return res.status(400).json({ error: 'Model not allowed.' });
   }
 
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
   if (routerOffline) {
+    if (modelId !== 'auto') {
+      return res.status(503).json({ error: 'This model is not available right now, try Lumina Auto' });
+    }
     return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
   }
   const effectiveModel = model || (provider && provider.model);
@@ -257,7 +284,7 @@ const stream = asyncHandler(async (req, res) => {
   const { sources, searchUsed, searchNote } = await resolveSearch(req, data);
 
   // Build fallback chain
-  const chain = await getFallbackChain(data.model);
+  const chain = await getFallbackChain(modelId);
   if (!chain.length) {
     return res.status(503).json({ error: 'No AI providers are available.' });
   }
@@ -323,10 +350,24 @@ const stream = asyncHandler(async (req, res) => {
   } catch (err) {
     if (res.headersSent) {
       try {
-        res.write(`data: ${JSON.stringify({ error: safeClientMessage(err) })}\n\n`);
+        // Explicit (non-auto) model failure: map PROVIDER_UNAVAILABLE to clear, truthful SSE error
+        let msg = safeClientMessage(err);
+        if (modelId !== 'auto' && err && err.code === 'PROVIDER_UNAVAILABLE') {
+          msg = err.providerStatus === 429
+            ? 'This model is busy, try again in a minute or use Lumina Auto'
+            : 'This model is not available right now, try Lumina Auto';
+        }
+        res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
         res.write('data: [DONE]\n\n');
       } catch { /* socket already gone */ }
       return res.end();
+    }
+    // Non-streaming fallback (headers not sent yet): same explicit-model mapping
+    if (modelId !== 'auto' && err && err.code === 'PROVIDER_UNAVAILABLE') {
+      if (err.providerStatus === 429) {
+        return res.status(429).json({ error: 'This model is busy, try again in a minute or use Lumina Auto' });
+      }
+      return res.status(503).json({ error: 'This model is not available right now, try Lumina Auto' });
     }
     res.status(errorStatus(err)).json({ error: safeClientMessage(err) });
   }

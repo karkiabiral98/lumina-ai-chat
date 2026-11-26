@@ -2,6 +2,7 @@
 // (Groq, OpenRouter, Gemini's OpenAI endpoint all speak this wire format).
 // One implementation, per-provider config. Keys stay server-side.
 const { providerNotConfiguredError, providerUnavailableError } = require('./interface.js');
+const config = require('../config/index.js');
 
 const TIMEOUT_MS = Number(process.env.AI_FETCH_TIMEOUT_MS || 60000);
 
@@ -10,9 +11,38 @@ function handleProviderFailure(name, status) {
   console.error(`AI provider (${name}) returned status ${status}`);
 }
 
-function classifyStatus(status) {
-  if (status === 401 || status === 403) return { message: 'The AI provider rejected the API key or account (check key/credits on the provider).', retryable: false };
-  if (status === 402 || status === 429) return { message: 'The AI provider is out of credits or rate-limited. Please top up or try later.', retryable: true };
+function handleNetworkError(name, err) {
+  // Log the provider name and a short reason code only — never URLs,
+  // request bodies or keys. undici wraps network failures in a TypeError
+  // whose `cause` carries the real code (ECONNREFUSED, ENOTFOUND, ...).
+  const detail = err?.cause;
+  const reason = detail?.code || err?.code || detail?.name || 'network error';
+  console.error(`AI provider (${name}) failed: ${reason}`);
+}
+
+// Build the error thrown when a provider request fails before a response.
+// Router network failures get a specific "router is not running" message;
+// other providers keep the generic unavailable message. Network failures
+// are retryable so the fallback chain can try the next provider.
+function networkUnavailableError(name, cause) {
+  handleNetworkError(name, cause);
+  const err = providerUnavailableError();
+  err.retryable = true;
+  if (name === 'router') {
+    err.message = 'The AI router is not running. Please make sure the router is running, then try again.';
+  }
+  return err;
+}
+
+function classifyStatus(status, isProd) {
+  if (status === 401 || status === 403) {
+    // In production, don't expose key details to users
+    if (isProd) {
+      return { message: 'The AI service is unavailable right now. Please try again later.', retryable: false };
+    }
+    return { message: 'The AI provider rejected the API key or account (check key/credits on the provider).', retryable: false };
+  }
+  if (status === 402 || status === 429) return { message: 'The AI is busy, try again in a minute.', retryable: true };
   if (status >= 500) return { message: 'The AI provider is down right now. Please try again later.', retryable: true };
   return { message: 'The AI service is unavailable right now. Please try again later.', retryable: false };
 }
@@ -69,11 +99,12 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
         response = await post({ model: useModel, messages });
       } catch (err) {
         if (err && err.name === 'AbortError') throw providerUnavailableError();
-        throw providerUnavailableError();
+        throw networkUnavailableError(name, err);
       }
       if (!response.ok) {
         handleProviderFailure(name, response.status);
-        const classified = classifyStatus(response.status);
+        const isProd = config.isProd === true;
+        const classified = classifyStatus(response.status, isProd);
         const err = new Error(classified.message);
         err.code = 'PROVIDER_UNAVAILABLE';
         err.providerStatus = response.status;
@@ -97,11 +128,12 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
         if (err && err.name === 'AbortError' && signal && signal.aborted) {
           return { reply: '', sentAny: false, aborted: true };
         }
-        throw providerUnavailableError();
+        throw networkUnavailableError(name, err);
       }
       if (!response.ok) {
         handleProviderFailure(name, response.status);
-        const classified = classifyStatus(response.status);
+        const isProd = config.isProd === true;
+        const classified = classifyStatus(response.status, isProd);
         const err = new Error(classified.message);
         err.code = 'PROVIDER_UNAVAILABLE';
         err.providerStatus = response.status;
