@@ -4,9 +4,22 @@ const { requireAuth } = require('../middleware/auth');
 const ctrl = require('../controllers/chatController');
 
 const router = express.Router();
-router.use(rateLimiter, requireAuth); // chat is for signed-in users only
+// GET /api/models is public for dropdown; other chat routes require auth
+router.use(rateLimiter);
 
-router.get('/models', ctrl.models);
+// Apply auth to mutating routes only
+router.get('/models', (req, res, next) => {
+  // Allow GET /api/models for dropdown
+  next();
+}, ctrl.models);
+router.get('/search-status', ctrl.searchStatus);
+router.post('/chat', requireAuth, ctrl.chat);
+router.post('/chat/stream', requireAuth, ctrl.stream);
+
+router.get('/models', (req, res, next) => {
+  // Allow GET /api/models for dropdown
+  next();
+}, ctrl.models);
 router.get('/search-status', ctrl.searchStatus);
 router.post('/chat', ctrl.chat);
 router.post('/chat/stream', ctrl.stream);

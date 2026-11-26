@@ -36,9 +36,18 @@ function functionalAllowed() {
 let toastTimer = null;
 function showToast(message) {
   toastEl.textContent = message;
+  // Animate toast entry with motion.js if available
+  if (window.luminaMotion?.shouldAnimate()) {
+    window.luminaMotion.animateToast('in');
+  }
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => {
+    if (window.luminaMotion?.shouldAnimate()) {
+      window.luminaMotion.animateToast('out');
+    }
+    toastEl.classList.remove('show');
+  }, 3200);
 }
 
 /* ===== Indeterminate progress bar (no fake percentages) ===== */
@@ -91,12 +100,17 @@ function isNarrowScreen() {
   return window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
 }
 function openSidebar() {
+  const panel = document.getElementById('sidebar');
   app.classList.add('sidebar-open');
   if (!isNarrowScreen()) {
     app.classList.remove('sidebar-collapsed');
     if (functionalAllowed()) { try { localStorage.setItem('ai-chat:sidebar', 'open'); } catch { /* ignore */ } }
   }
   backdrop.classList.toggle('visible', isNarrowScreen());
+  // Spring animation for desktop sidebar
+  if (!isNarrowScreen() && window.luminaMotion?.shouldAnimate()) {
+    window.luminaMotion.animateSidebar(panel, 'sidebar-spring-in', true);
+  }
 }
 function closeSidebar() {
   app.classList.remove('sidebar-open');
@@ -124,10 +138,30 @@ function initSidebar() {
 /* ===== Session / CSRF ===== */
 let csrfToken = null;
 let currentUser = null;
+// Tracks whether we have already silently refreshed the session for this page's
+// request chain — prevents an infinite loop when the session is genuinely invalid.
+let _csrfRefreshed = false;
 
 function handleUnauthorized() {
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   window.location.assign('/login?next=' + next);
+}
+
+// Silently re-fetches the CSRF token from the session probe endpoint.
+// Sets it on the global and clears the retry guard so callers can safely
+// attempt one more request with a fresh token.
+async function refreshCsrfToken() {
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (!res.ok || res.status === 401) return false;
+    const data = await res.json();
+    csrfToken = data.csrfToken || null;
+    currentUser = data.user || null;
+    _csrfRefreshed = true;
+    return !!csrfToken;
+  } catch {
+    return false;
+  }
 }
 
 /* ===== Conversation store (backend API + localStorage UI pointer) ===== */
@@ -140,7 +174,7 @@ let currentConv = null;         // open conversation incl. messages
 async function api(path, { method = 'GET', body, csrf } = {}) {
   const headers = body ? { 'Content-Type': 'application/json' } : {};
   if (csrf || csrfToken) headers['x-csrf-token'] = csrf || csrfToken;
-  const res = await fetch(path, {
+  let res = await fetch(path, {
     method,
     credentials: 'same-origin',
     headers,
@@ -149,9 +183,27 @@ async function api(path, { method = 'GET', body, csrf } = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON body */ }
   if (!res.ok) {
-    if (res.status === 401) handleUnauthorized();
-    throw new Error((data && data.error) || 'Request failed. Please try again.');
+    // 403 / stale CSRF — silently refresh the token once and retry.
+    if ((res.status === 403 || res.status === 401) && !_csrfRefreshed) {
+      const fresh = await refreshCsrfToken();
+      if (fresh) {
+        const againHeaders = body ? { 'Content-Type': 'application/json' } : {};
+        if (csrfToken) againHeaders['x-csrf-token'] = csrfToken;
+        res = await fetch(path, {
+          method,
+          credentials: 'same-origin',
+          headers: againHeaders,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        try { data = await res.json(); } catch { /* non-JSON body */ }
+      }
+    }
+    if (!res.ok) {
+      if (res.status === 401) handleUnauthorized();
+      throw new Error((data && data.error) || 'Request failed. Please try again.');
+    }
   }
+  _csrfRefreshed = false;
   return data;
 }
 
@@ -807,7 +859,12 @@ function renderMessages() {
   if (conv && conv.messages.length) {
     const lastAssistantIdx = conv.messages.map(m => m.role).lastIndexOf('assistant');
     conv.messages.forEach((msg, i) => {
-      chat.appendChild(buildMessageRow(msg, { isLastAssistant: i === lastAssistantIdx }));
+      const row = buildMessageRow(msg, { isLastAssistant: i === lastAssistantIdx });
+      chat.appendChild(row);
+      // Animate last message with motion.js
+      if (i === lastAssistantIdx && window.luminaMotion?.shouldAnimate()) {
+        setTimeout(() => window.luminaMotion.animateMessageIn(row, 400), 50 * (conv.messages.length - i));
+      }
     });
   } else {
     refreshEmptyState();
@@ -876,6 +933,7 @@ async function streamChat(messages, handlers, signal, attachmentIds) {
   const onReasoning = handlers.onReasoning || (() => {});
   const onSources = handlers.onSources || (() => {});
   const onSearchNote = handlers.onSearchNote || (() => {});
+  const onFallback = handlers.onFallback || (() => {});
   const streamHeaders = { 'Content-Type': 'application/json' };
   if (csrfToken) streamHeaders['x-csrf-token'] = csrfToken;
   const payload = { messages };
@@ -883,13 +941,29 @@ async function streamChat(messages, handlers, signal, attachmentIds) {
   if (searchActive()) payload.search = true;
   const ids = Array.isArray(attachmentIds) ? attachmentIds.filter(Boolean) : [];
   if (ids.length) payload.attachmentIds = ids;
-  const res = await fetch('/api/chat/stream', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: streamHeaders,
-    body: JSON.stringify(payload),
-    signal
-  });
+
+  // Attempt the stream with one silent CSRF retry on 403/401.
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch('/api/chat/stream', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: streamHeaders,
+      body: JSON.stringify(payload),
+      signal
+    });
+    if (res.ok || res.status !== 403) break;
+    // 403 (stale CSRF) — try to silently refresh token once.
+    if (attempt === 0 && !_csrfRefreshed) {
+      const fresh = await refreshCsrfToken();
+      if (fresh) {
+        streamHeaders['x-csrf-token'] = csrfToken;
+        continue;
+      }
+    }
+    break;
+  }
+
   if (!res.ok) {
     if (res.status === 401) handleUnauthorized();
     let message = 'The AI service is unavailable right now. Please try again later.';
@@ -920,6 +994,7 @@ async function streamChat(messages, handlers, signal, attachmentIds) {
         if (json.reasoning) await onReasoning(json.reasoning);
         if (json.sources) await onSources(json.sources);
         if (json.search && json.search.note) await onSearchNote(json.search.note);
+        if (json.fallback) await onFallback(json.fallback);
       } catch (e) {
         if (e instanceof SyntaxError) continue; // skip malformed chunk
         throw e;
@@ -1017,6 +1092,7 @@ async function runAssistant(messages, attachmentIds) {
   let sourcesBlock = null;
 
   activeAbort = new AbortController();
+  let fallbackInfo = null;
   try {
     await streamChat(messages, {
       onReasoning: async (delta) => {
@@ -1039,6 +1115,7 @@ async function runAssistant(messages, attachmentIds) {
         if (sources.length) ensureSourcesBlock();
       },
       onSearchNote: async (note) => { searchNote = note; },
+      onFallback: async (info) => { fallbackInfo = info; },
     }, activeAbort.signal, attachmentIds);
 
     if (renderQueued && bubble) { renderQueued = false; bubble.innerHTML = renderMarkdown(reply); }
@@ -1046,6 +1123,11 @@ async function runAssistant(messages, attachmentIds) {
     typingRow.remove(); // safety: never leave the typing indicator behind
     if (reasoningWrap) reasoningWrap.open = false; // collapse when the answer arrives
     if (searchNote) showSearchNote(searchNote, sourcesBlock || row);
+
+    // Show fallback notification if provider changed
+    if (fallbackInfo && fallbackInfo.from && fallbackInfo.to) {
+      showToast(`Switched from ${fallbackInfo.from} to ${fallbackInfo.to} due to an error`);
+    }
 
     if (reply.trim()) {
       messages.push({ role: 'assistant', content: reply, time: Date.now(), sources });

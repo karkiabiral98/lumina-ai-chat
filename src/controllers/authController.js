@@ -33,7 +33,7 @@ async function verifyPassword(storedHash, providedPassword) {
 }
 
 // Pre-computed dummy hash for non-existent users (constant-time floor)
-const dummyHashPromise = argon2.hash('lumina-timing-floor', { type: argon2.argon2id });
+const dummyHashPromise = argon2.hash('lumina-timing-floor', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
 
 function cookieOptions(expiresAt) {
   const parts = [
@@ -70,7 +70,7 @@ const register = asyncHandler(async (req, res) => {
   if (findByEmail(data.email)) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
   }
-  const passwordHash = await argon2.hash(data.password, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(data.password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   const displayName = (data.displayName && data.displayName.trim())
     || data.email.split('@')[0].slice(0, 60)
     || 'User';
@@ -127,7 +127,7 @@ const changePassword = asyncHandler(async (req, res) => {
   const ok = await verifyPassword(row.password_hash, data.currentPassword);
   if (!ok) return res.status(400).json({ error: 'Current password is incorrect.' });
 
-  const passwordHash = await argon2.hash(data.newPassword, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(data.newPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   updatePassword(req.user.id, passwordHash);
   // Revoke every *other* session; keep the one making the request.
   destroyAllSessionsForUser(req.user.id, req.session.id);
@@ -177,7 +177,7 @@ const resetPassword = asyncHandler(async (req, res) => {
   const userId = consumeResetToken(data.token);
   if (!userId) return res.status(400).json({ error: 'Invalid or expired reset link.' });
 
-  const passwordHash = await argon2.hash(data.newPassword, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(data.newPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   updatePassword(userId, passwordHash);
   destroyAllSessionsForUser(userId); // every session dies with the old password
   insertAudit({ actorUserId: userId, action: 'password.reset.complete', detail: 'password reset; all sessions revoked' });

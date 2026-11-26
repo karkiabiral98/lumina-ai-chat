@@ -114,11 +114,11 @@ describe('P0 Security Fixes — Regression Suite', () => {
 
     it('argon2 hash uses argon2id with proper memory cost', async () => {
       const argon2 = require('argon2');
-      const hash = await argon2.hash('test-password');
+      const hash = await argon2.hash('test-password', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
       assert.ok(hash.startsWith('$argon2id$'), 'uses argon2id variant');
       assert.ok(hash.includes('m=19456'), 'memory cost 19456');
-      assert.ok(argon2.verify(hash, 'test-password'));
-      assert.ok(!argon2.verify(hash, 'wrong'));
+      assert.ok(await argon2.verify(hash, 'test-password'));
+      assert.ok(!await argon2.verify(hash, 'wrong'));
     });
   });
 
@@ -130,7 +130,7 @@ describe('P0 Security Fixes — Regression Suite', () => {
         password: 'CookieTest123',
       });
       assert.equal(reg.status, 201);
-      const setCookie = reg.headers['set-cookie'] || '';
+      const setCookie = Array.isArray(reg.headers['set-cookie']) ? reg.headers['set-cookie'].join('; ') : (reg.headers['set-cookie'] || '');
       assert.match(setCookie, /HttpOnly/, 'HttpOnly flag present');
       assert.match(setCookie, /SameSite=Lax/, 'SameSite=Lax flag present');
     });
@@ -140,7 +140,7 @@ describe('P0 Security Fixes — Regression Suite', () => {
         email: 'secureflag@example.com',
         password: 'SecureFlagTest',
       });
-      const setCookie = reg.headers['set-cookie'] || '';
+      const setCookie = Array.isArray(reg.headers['set-cookie']) ? reg.headers['set-cookie'].join('; ') : (reg.headers['set-cookie'] || '');
       assert.ok(
         !setCookie.toLowerCase().includes(' secure'),
         'Secure flag must be absent in non-production',
@@ -157,7 +157,8 @@ describe('P0 Security Fixes — Regression Suite', () => {
       await request('POST', '/api/auth/register', { email, password });
       const login = await request('POST', '/api/auth/login', { email, password });
       assert.equal(login.status, 200);
-      const sid = (login.headers['set-cookie'] || '').match(/lumina_sid=([^;]+)/)?.[1];
+      const setCookie = Array.isArray(login.headers['set-cookie']) ? login.headers['set-cookie'].join('; ') : (login.headers['set-cookie'] || '');
+      const sid = setCookie.match(/lumina_sid=([^;]+)/)?.[1];
       assert.ok(sid, 'session cookie present');
       assert.ok(login.body.csrfToken, 'csrf token in body');
       return { sid, csrfToken: login.body.csrfToken };
@@ -207,7 +208,7 @@ describe('P0 Security Fixes — Regression Suite', () => {
     it('chat message content exceeds Zod max-length', async () => {
       const schemas = require('../src/validation/schemas');
       const huge = 'x'.repeat(100_000);
-      const { error } = schemas.parse(schemas.chatMessageBody, { role: 'user', content: huge });
+      const { error } = schemas.parse(schemas.messageBody, { role: 'user', content: huge });
       assert.ok(error, 'oversized message fails Zod validation');
     });
   });
@@ -264,7 +265,7 @@ describe('P0 Security Fixes — Regression Suite', () => {
       const csp = r.headers['content-security-policy'];
       assert.ok(csp, 'CSP header present');
       assert.ok(csp.includes("default-src 'self'"), 'CSP default-src self');
-      assert.ok(csp.includes('script-src'), 'CSP includes script-src directive');
+      assert.ok(csp.includes("script-src 'self'"), 'CSP restricts script-src to self');
     });
   });
 

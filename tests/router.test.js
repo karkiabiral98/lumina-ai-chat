@@ -1,5 +1,6 @@
-import { describe, it, before } from 'node:test';
-import assert from 'node:assert/strict';
+'use strict';
+const { describe, it, before } = require('node:test');
+const assert = require('node:assert/strict');
 
 // Set up env for router tests BEFORE importing modules that depend on it
 // Keep these set for ALL tests in this file (they're needed for provider registry tests)
@@ -12,7 +13,7 @@ describe('FreeLLMAPI Router Provider', () => {
   let createOpenAICompatProvider;
 
   before(async () => {
-    const mod = await import('../src/providers/openaiCompat.js');
+    const mod = require('../src/providers/openaiCompat.js');
     createOpenAICompatProvider = mod.createOpenAICompatProvider;
   });
 
@@ -194,14 +195,14 @@ describe('FreeLLMAPI Router Provider', () => {
 
 describe('Provider Registry with Router', () => {
   it('includes router in registry', async () => {
-    const providers = await import('../src/providers/index.js');
+    const providers = require('../src/providers/index.js');
     const routerProvider = await providers.getProviderById('router');
     assert.ok(routerProvider);
     assert.equal(routerProvider.name, 'router');
   });
 
   it('MODEL_CATALOG has "auto" as first entry', async () => {
-    const providers = await import('../src/providers/index.js');
+    const providers = require('../src/providers/index.js');
     const catalog = await providers.listModels();
     assert.ok(catalog.length > 0);
     assert.equal(catalog[0].id, 'auto');
@@ -212,8 +213,7 @@ describe('Provider Registry with Router', () => {
 
 describe('Config Default Provider', () => {
   it('defaults AI_PROVIDER to router', async () => {
-    const mod = await import('../src/config/index.js');
-    const cfg = mod.default;
+    const cfg = require('../src/config/index.js');
     assert.ok(cfg.aiProvider === 'router' || cfg.aiProvider === 'groq', `Expected router or groq, got ${cfg.aiProvider}`);
   });
 });

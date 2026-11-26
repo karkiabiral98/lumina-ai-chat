@@ -31,6 +31,24 @@ const DAY_NAMES = [
   'Saturday'
 ];
 
+// Day names in Nepali (Devanagari)
+const DAY_NAMES_BS = [
+  'आइतबार',
+  'सोमबार',
+  'मङ्गलबार',
+  'बुधबार',
+  'बिहीबार',
+  'शुक्रबार',
+  'शनिबार'
+];
+
+// Devanagari numerals
+const DEVANAGARI_DIGITS = ['०','१','२','३','४','५','६','७','८','९'];
+
+function toDevanagari(num) {
+  return String(num).split('').map(d => DEVANAGARI_DIGITS[parseInt(d)] || d).join('');
+}
+
 // Get the current date as seen in Asia/Kathmandu (year, month, day numbers).
 function kathmanduDateParts() {
   const parts = new Date()
@@ -50,7 +68,7 @@ function kathmanduDateParts() {
 
 /**
  * Get today's date in Asia/Kathmandu timezone, formatted as BS date.
- * Returns { year, monthName, day, weekday }.
+ * Returns { year, monthName, day, weekday, yearDev, monthDev, dayDev, weekdayDev }.
  */
 function getTodayBs() {
   const { year, month, day } = kathmanduDateParts();
@@ -60,7 +78,11 @@ function getTodayBs() {
     year: bs.year,
     monthName: NEPALI_MONTHS[bs.month] || '',
     day: bs.date,
-    weekday: DAY_NAMES[bs.day]
+    weekday: DAY_NAMES[bs.day],
+    yearDev: toDevanagari(bs.year),
+    monthDev: toDevanagari(bs.month),
+    dayDev: toDevanagari(bs.date),
+    weekdayDev: DAY_NAMES_BS[bs.day] || '',
   };
 }
 
@@ -73,11 +95,24 @@ function formatTodayBs() {
   return `${year} ${monthName} ${day}, ${weekday}`;
 }
 
+/**
+ * Format a BS date string in Devanagari numerals for the AI prompt.
+ * e.g. "२०८३ मङ्गलबार" (Mangsir 8)
+ */
+function formatTodayBsDevanagari() {
+  const { yearDev, monthName, dayDev, weekdayDev } = getTodayBs();
+  return `${yearDev} ${monthName} ${dayDev}, ${weekdayDev}`;
+}
+
 module.exports = {
   getTodayBs,
   formatTodayBs,
+  formatTodayBsDevanagari,
   NepaliDate,
   NEPALI_MONTHS,
   DAY_NAMES,
+  DAY_NAMES_BS,
+  DEVANAGARI_DIGITS,
+  toDevanagari,
   kathmanduDateParts,
 };

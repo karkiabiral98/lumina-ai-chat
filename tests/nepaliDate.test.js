@@ -1,13 +1,18 @@
-import { describe, it, before } from 'node:test';
-import assert from 'node:assert/strict';
-import NepaliDate from 'nepali-date-converter';
+'use strict';
+const { describe, it, before } = require('node:test');
+const assert = require('node:assert/strict');
+const NepaliDate = require('nepali-date-converter');
 
 describe('Nepali Date Wrapper', () => {
-  let getTodayBs;
+  let getTodayBs, formatTodayBs, formatTodayBsDevanagari, toDevanagari, DAY_NAMES_BS;
 
   before(async () => {
-    const mod = await import('../src/utils/nepaliDate.js');
+    const mod = require('../src/utils/nepaliDate.js');
     getTodayBs = mod.getTodayBs;
+    formatTodayBs = mod.formatTodayBs;
+    formatTodayBsDevanagari = mod.formatTodayBsDevanagari;
+    toDevanagari = mod.toDevanagari;
+    DAY_NAMES_BS = mod.DAY_NAMES_BS;
   });
 
   it('getTodayBs returns correct shape', () => {
@@ -16,6 +21,10 @@ describe('Nepali Date Wrapper', () => {
     assert.ok(result.hasOwnProperty('monthName'), 'has monthName');
     assert.ok(result.hasOwnProperty('day'), 'has day');
     assert.ok(result.hasOwnProperty('weekday'), 'has weekday');
+    assert.ok(result.hasOwnProperty('yearDev'), 'has yearDev');
+    assert.ok(result.hasOwnProperty('monthDev'), 'has monthDev');
+    assert.ok(result.hasOwnProperty('dayDev'), 'has dayDev');
+    assert.ok(result.hasOwnProperty('weekdayDev'), 'has weekdayDev');
     assert.ok(typeof result.year === 'number', 'year is number');
     assert.ok(typeof result.monthName === 'string' && result.monthName.length > 0, 'monthName is non-empty string');
     assert.ok(typeof result.day === 'number', 'day is number');
@@ -44,5 +53,18 @@ describe('Nepali Date Wrapper', () => {
     assert.equal(bs.year, 2083);
     assert.equal(bs.month, 7);
     assert.equal(bs.date, 8);
+  });
+
+  it('toDevanagari converts digits correctly', () => {
+    assert.equal(toDevanagari(2083), '२०८३');
+    assert.equal(toDevanagari(8), '८');
+    assert.equal(toDevanagari(0), '०');
+  });
+
+  it('formatTodayBsDevanagari returns valid Nepali string', () => {
+    const devStr = formatTodayBsDevanagari();
+    assert.ok(typeof devStr === 'string' && devStr.length > 0, 'Devanagari string is non-empty');
+    // Should contain Devanagari numerals
+    assert.match(devStr, /[०-९]/);
   });
 });

@@ -64,7 +64,8 @@ const chatBody = z.object({
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(254);
 const password = z.string().min(8, 'Password must be at least 8 characters').max(200);
-const displayName = z.string().trim().min(1).max(60);
+const displayName = z.string().trim().min(1).max(60)
+  .transform(s => s.replace(/<[^>]*>/g, ''));
 
 const registerBody = z.object({
   email,

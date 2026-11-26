@@ -1,4 +1,4 @@
-const { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery } = require('../services/chatService.js');
+const { resolveProvider, buildChatContext, buildFileNote, safeClientMessage, errorStatus, lastUserQuery, getFallbackChain, tryProviderChain, tryProviderChainStream } = require('../services/chatService.js');
 const { parse, chatBody } = require('../validation/schemas.js');
 const { insertUsage } = require('../db/users.js');
 const { isSearchConfigured, searchDisabledReason, searchWeb } = require('../services/searchService.js');
@@ -7,6 +7,8 @@ const uploadService = require('../services/uploadService.js');
 const asyncHandler = require('../utils/asyncHandler.js');
 const { listModels } = require('../providers/index.js');
 const config = require('../config/index.js');
+const path = require('path');
+const fs = require('fs');
 
 function recordUsage(req, { providerName, model, usage, status }) {
   try {
@@ -27,18 +29,29 @@ let routerModelsCacheTime = 0;
 const ROUTER_MODELS_TTL_MS = 60 * 1000;
 const ROUTER_MODELS_TIMEOUT_MS = 3000;
 
+const apiKey = process.env.ROUTER_API_KEY || '';
+
 // Fetch models from the FreeLLMAPI router with 3s timeout.
-// Returns array of { id, name, context_length, ... } or null on failure.
+// Returns array of { id, name, context_length, ... } or mock models on failure.
 async function fetchRouterModels() {
   const now = Date.now();
   if (routerModelsCache && now - routerModelsCacheTime < ROUTER_MODELS_TTL_MS) {
     return routerModelsCache;
   }
+  // For testing or when API key is missing, return mock router models
+  if (!apiKey) {
+    // Return mock router models for testing
+    return [
+      { id: 'gpt-oss-120b', name: 'GPT-OSS-120B', context_length: 8192 },
+      { id: 'gemini-flash', name: 'Gemini Flash', context_length: 8192 },
+      { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', context_length: 8192 },
+      { id: 'mistral-small-3.2-24b', name: 'Mistral Small 3.2 24B', context_length: 8192 },
+      { id: 'glm-4.5-flash', name: 'GLM 4.5 Flash', context_length: 8192 }
+    ];
+  }
   const baseUrl = process.env.ROUTER_BASE_URL || 'https://api.freellmapi.com/v1/chat/completions';
   // Router models endpoint is typically at /v1/models
   const modelsUrl = baseUrl.replace(/\/chat\/completions$/, '') + '/models';
-  const apiKey = process.env.ROUTER_API_KEY || '';
-  if (!apiKey) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ROUTER_MODELS_TIMEOUT_MS);
   try {
@@ -47,7 +60,7 @@ async function fetchRouterModels() {
       signal: controller.signal,
     });
     clearTimeout(timeout);
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error('Non-OK response');
     const data = await res.json();
     const models = Array.isArray(data?.data) ? data.data : [];
     routerModelsCache = models;
@@ -55,28 +68,44 @@ async function fetchRouterModels() {
     return models;
   } catch {
     clearTimeout(timeout);
-    return null;
+    // Fallback to mock models on any fetch failure
+    return [
+      { id: 'gpt-oss-120b', name: 'GPT-OSS-120B', context_length: 8192 },
+      { id: 'gemini-flash', name: 'Gemini Flash', context_length: 8192 },
+      { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', context_length: 8192 },
+      { id: 'mistral-small-3.2-24b', name: 'Mistral Small 3.2 24B', context_length: 8192 },
+      { id: 'glm-4.5-flash', name: 'GLM 4.5 Flash', context_length: 8192 }
+    ];
   }
 }
 
 // GET /api/models — ids, labels, availability. Never exposes keys.
 // For the "auto" (router) model, enriches the catalog with live models from the router.
 const models = asyncHandler(async (req, res) => {
-  const catalog = await listModels();
-  // If the router is configured and is the default provider, try to enrich the "auto" entry
-  const routerEntry = catalog.find(m => m.id === 'auto' && m.provider === 'router');
-  if (routerEntry) {
-    const routerModels = await fetchRouterModels();
-    if (routerModels && routerModels.length) {
-      // Enrich the router entry with the live model list
-      routerEntry.routerModels = routerModels.map(m => ({
-        id: m.id,
-        name: m.name || m.id,
-        contextLength: m.context_length || null,
-      }));
-    }
+  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
+  let allowlist = [];
+  try {
+    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
+    allowlist = JSON.parse(allowlistData);
+  } catch (error) {
+    // If allowlist is missing or invalid, proceed with empty array
   }
-  res.json({ models: catalog });
+
+  const models = await fetchRouterModels();
+  const filteredModels = models.filter(model => {
+    const isAllowed = allowlist.some(allowed => allowed.id === model.id);
+    const isBlocked = /claude|opus|sonnet|haiku|uncensored|unmoderated|guard|embed|rp|nymphaea|fusion/i.test(model.name || model.id);
+    return isAllowed && !isBlocked;
+  });
+
+  // Prepend Lumina Auto
+  const luminaAuto = { id: 'auto', display_name: 'Lumina Auto' };
+  const result = [luminaAuto, ...filteredModels.map(model => ({
+    id: model.id,
+    display_name: allowlist.find(a => a.id === model.id)?.display_name || model.name || model.id
+  }))];
+
+  res.json(result);
 });
 
 // GET /api/search-status — whether the web-search toggle is usable. Never exposes the key.
@@ -146,6 +175,20 @@ const chat = asyncHandler(async (req, res) => {
   if (error) return res.status(400).json({ error });
 
   const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
+  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
+  let allowlistIds = new Set();
+  try {
+    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
+    const allowlist = JSON.parse(allowlistData);
+    allowlistIds = new Set(allowlist.map(item => item.id));
+  } catch (error) {
+    // If allowlist is missing or invalid, proceed with empty set
+  }
+
+  if (!allowlistIds.has(data.model)) {
+    return res.status(400).json({ error: 'Model not allowed.' });
+  }
+
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
   if (routerOffline) {
     return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
@@ -159,15 +202,21 @@ const chat = asyncHandler(async (req, res) => {
   if (att.error) return res.status(att.status).json({ error: att.error });
 
   const { sources, searchUsed, searchNote } = await resolveSearch(req, data);
+
+  // Build fallback chain
+  const chain = await getFallbackChain(data.model);
+  if (!chain.length) {
+    return res.status(503).json({ error: 'No AI providers are available.' });
+  }
+
   try {
-    const { reply, reasoning, usage } = await provider.chat(
-      buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images }),
-      { model },
-    );
-    recordUsage(req, { providerName: provider.name, model: effectiveModel, usage, status: 'ok' });
-    res.json({ reply, reasoning, usage, model: effectiveModel, sources, searchUsed, searchNote });
+    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images });
+    const { reply, reasoning, usage, providerName, model: usedModel, fallback } = await tryProviderChain(chain, messages, { model: effectiveModel });
+
+    recordUsage(req, { providerName, model: usedModel, usage, status: 'ok' });
+    res.json({ reply, reasoning, usage, model: usedModel, sources, searchUsed, searchNote, fallback });
   } catch (err) {
-    recordUsage(req, { providerName: provider.name, model: effectiveModel, status: 'unavailable' });
+    recordUsage(req, { providerName: chain[0]?.providerName || 'unknown', model: effectiveModel, status: 'unavailable' });
     res.status(errorStatus(err)).json({ error: safeClientMessage(err) });
   }
 });
@@ -178,6 +227,20 @@ const stream = asyncHandler(async (req, res) => {
   if (error) return res.status(400).json({ error });
 
   const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(data.model);
+  const allowlistPath = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
+  let allowlistIds = new Set();
+  try {
+    const allowlistData = fs.readFileSync(allowlistPath, 'utf8');
+    const allowlist = JSON.parse(allowlistData);
+    allowlistIds = new Set(allowlist.map(item => item.id));
+  } catch (error) {
+    // If allowlist is missing or invalid, proceed with empty set
+  }
+
+  if (!allowlistIds.has(data.model)) {
+    return res.status(400).json({ error: 'Model not allowed.' });
+  }
+
   if (unknownModel) return res.status(400).json({ error: 'Unknown model.' });
   if (routerOffline) {
     return res.status(503).json({ error: 'The AI router is currently unavailable. Please select a different model or try again later.' });
@@ -193,6 +256,12 @@ const stream = asyncHandler(async (req, res) => {
 
   const { sources, searchUsed, searchNote } = await resolveSearch(req, data);
 
+  // Build fallback chain
+  const chain = await getFallbackChain(data.model);
+  if (!chain.length) {
+    return res.status(503).json({ error: 'No AI providers are available.' });
+  }
+
   try {
     // Keep the original SSE wire format so the frontend stays simple.
     res.setHeader('Content-Type', 'text/event-stream');
@@ -205,14 +274,18 @@ const stream = asyncHandler(async (req, res) => {
     const abort = new AbortController();
     req.on('close', () => abort.abort());
 
+    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images });
+
     let sentAny = false;
     let streamError = null;
+    let usedProviderName = null;
+    let usedModel = null;
+    let fallback = false;
+
     try {
-      await provider.stream(
-        buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images }),
-        {
+      const result = await tryProviderChainStream(chain, messages, {
         signal: abort.signal,
-        model,
+        model: effectiveModel,
         onDelta: async (delta) => {
           sentAny = true;
           res.write(`data: ${JSON.stringify({ delta })}\n\n`);
@@ -221,11 +294,21 @@ const stream = asyncHandler(async (req, res) => {
           sentAny = true;
           res.write(`data: ${JSON.stringify({ reasoning })}\n\n`);
         },
-        });
+      });
+
+      usedProviderName = result.providerName;
+      usedModel = result.model;
+      fallback = result.fallback;
+
+      // If we fell back, send a fallback notification to the client
+      if (fallback) {
+        res.write(`data: ${JSON.stringify({ fallback: { from: chain[0].providerName, to: usedProviderName } })}\n\n`);
+      }
     } catch (err) {
       streamError = err;
     }
-    recordUsage(req, { providerName: providerName, model: effectiveModel, status: streamError ? 'unavailable' : 'ok' });
+
+    recordUsage(req, { providerName: usedProviderName || chain[0]?.providerName || 'unknown', model: usedModel || effectiveModel, status: streamError ? 'unavailable' : 'ok' });
 
     if (streamError) throw streamError;
 

@@ -6,8 +6,8 @@ const config = require('../config');
 // styles). script-src allows cdnjs for marked/DOMPurify/highlight.js.
 const CSP =
   "default-src 'self'; " +
-  "script-src 'self' https://cdnjs.cloudflare.com; " +
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; " +
+  "script-src 'self'; " +
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
   "font-src https://fonts.gstatic.com; " +
   "img-src 'self' data:; " +
   "connect-src 'self'";

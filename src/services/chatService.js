@@ -3,7 +3,7 @@ const providers = require('../providers/index.js');
 const { getProviderForModel } = providers;
 const { buildSearchContext } = require('./searchService.js');
 const config = require('../config/index.js');
-const { formatTodayBs } = require('../utils/nepaliDate.js');
+const { formatTodayBs, formatTodayBsDevanagari } = require('../utils/nepaliDate.js');
 
 // Only these roles may come from the client/history. A client-supplied
 // "system" message would otherwise get system-level authority.
@@ -29,7 +29,7 @@ function buildSystemPrompt() {
     'Reply in the language the user writes in. If the user writes Nepali (in Devanagari or Roman letters), reply in proper Nepali, not Hindi.',
     `Current date and time in Nepal (Asia/Kathmandu): ${fmt('Asia/Kathmandu')}.`,
     `Current date and time in UTC: ${fmt('UTC')}.`,
-    `Today's Nepali (BS) date: ${formatTodayBs()}.`,
+    `Today's Nepali (BS) date: ${formatTodayBs()} (${formatTodayBsDevanagari()}).`,
     'For any question about today, the date, the day or the time, use only the values above. Never guess.',
     'If asked for the Nepali (BS) date, give the BS date above. Never guess or calculate it yourself.',
   ].join('\n');
@@ -136,6 +136,110 @@ async function resolveProvider(modelId) {
   return { provider, model, entry };
 }
 
+// Get the fallback provider chain for a given model.
+// Returns an array of { provider, model, entry, providerName } in order of preference.
+// The first entry is the originally requested provider.
+async function getFallbackChain(modelId) {
+  const chain = [];
+  const catalog = await providers.listModels();
+
+  // Find the requested model entry
+  const requestedEntry = catalog.find(m => m.id === modelId);
+  if (!requestedEntry) {
+    // Unknown model — return empty chain; caller should reject rather than fallback
+    return chain;
+  }
+
+  // Add the requested provider first (if enabled)
+  if (requestedEntry.enabled) {
+    const provider = await providers.getProviderById(requestedEntry.provider);
+    if (provider) {
+      chain.push({ provider, model: requestedEntry.id, entry: requestedEntry, providerName: requestedEntry.provider });
+    }
+  }
+
+  // Add fallback providers in catalog order (excluding the requested one)
+  // Skip 'auto' (router) as a fallback since it's the first entry and we don't want recursive fallback
+  for (const entry of catalog) {
+    if (entry.id === modelId) continue; // skip requested
+    if (entry.id === 'auto') continue; // skip router as fallback
+    if (!entry.enabled) continue;
+
+    const provider = await providers.getProviderById(entry.provider);
+    if (provider) {
+      chain.push({ provider, model: entry.id, entry, providerName: entry.provider });
+    }
+  }
+
+  return chain;
+}
+
+// Try providers in fallback chain until one succeeds.
+// Returns { reply, reasoning, usage, providerName, model, fallback: boolean }
+async function tryProviderChain(chain, messages, opts = {}) {
+  let lastError = null;
+
+  for (let i = 0; i < chain.length; i++) {
+    const { provider, model, entry, providerName } = chain[i];
+    const isFallback = i > 0;
+
+    try {
+      const result = await provider.chat(messages, { model, ...opts });
+      return { ...result, providerName, model, fallback: isFallback };
+    } catch (err) {
+      lastError = err;
+
+      // If this was the last provider, don't try fallback
+      if (i === chain.length - 1) break;
+
+      // Check if error is retryable (network, 5xx, 429) - if so, try next provider
+      const retryable = err && err.retryable === true;
+      if (!retryable) {
+        // Non-retryable error (401, 403, etc.) - don't fallback, throw immediately
+        throw err;
+      }
+
+      // Log fallback attempt
+      console.warn(`Provider ${providerName} failed (${err.message}), trying fallback...`);
+      continue;
+    }
+  }
+
+  // All providers failed
+  throw lastError;
+}
+
+// Streaming version of tryProviderChain
+async function tryProviderChainStream(chain, messages, handlers, opts = {}) {
+  let lastError = null;
+
+  for (let i = 0; i < chain.length; i++) {
+    const { provider, model, entry, providerName } = chain[i];
+    const isFallback = i > 0;
+
+    try {
+      const result = await provider.stream(messages, { ...handlers, model, ...opts });
+      return { ...result, providerName, model, fallback: isFallback };
+    } catch (err) {
+      lastError = err;
+
+      // If this was the last provider, don't try fallback
+      if (i === chain.length - 1) break;
+
+      // Check if error is retryable
+      const retryable = err && err.retryable === true;
+      if (!retryable) {
+        throw err;
+      }
+
+      console.warn(`Provider ${providerName} failed (${err.message}), trying fallback...`);
+      continue;
+    }
+  }
+
+  throw lastError;
+}
+
 function errorStatus(err) {
   if (err && err.code === 'PROVIDER_NOT_CONFIGURED') return 503;
   if (err && err.code === 'PROVIDER_UNAVAILABLE') return 502;
@@ -161,5 +265,8 @@ module.exports = {
   errorStatus,
   safeClientMessage,
   resolveProvider,
-  getProvider: providers.getProvider
+  getProvider: providers.getProvider,
+  getFallbackChain,
+  tryProviderChain,
+  tryProviderChainStream
 };

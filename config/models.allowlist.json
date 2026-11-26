@@ -1,0 +1,22 @@
+[
+  {
+    "id": "gpt-oss-120b",
+    "display_name": "GPT-OSS-120B"
+  },
+  {
+    "id": "gemini-flash",
+    "display_name": "Gemini Flash"
+  },
+  {
+    "id": "llama-3.3-70b",
+    "display_name": "Llama 3.3 70B"
+  },
+  {
+    "id": "mistral-small-3.2-24b",
+    "display_name": "Mistral Small 3.2 24B"
+  },
+  {
+    "id": "glm-4.5-flash",
+    "display_name": "GLM 4.5 Flash"
+  }
+]

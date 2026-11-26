@@ -11,10 +11,23 @@ function handleProviderFailure(name, status) {
 }
 
 function classifyStatus(status) {
-  if (status === 401 || status === 403) return 'The AI provider rejected the API key or account (check key/credits on the provider).';
-  if (status === 402 || status === 429) return 'The AI provider is out of credits or rate-limited. Please top up or try later.';
-  if (status >= 500) return 'The AI provider is down right now. Please try again later.';
-  return 'The AI service is unavailable right now. Please try again later.';
+  if (status === 401 || status === 403) return { message: 'The AI provider rejected the API key or account (check key/credits on the provider).', retryable: false };
+  if (status === 402 || status === 429) return { message: 'The AI provider is out of credits or rate-limited. Please top up or try later.', retryable: true };
+  if (status >= 500) return { message: 'The AI provider is down right now. Please try again later.', retryable: true };
+  return { message: 'The AI service is unavailable right now. Please try again later.', retryable: false };
+}
+
+function isRetryableError(err) {
+  // Network errors, timeouts, and 5xx/429 are retryable
+  if (err && err.code === 'PROVIDER_UNAVAILABLE') {
+    return err.retryable === true;
+  }
+  if (err && err.name === 'AbortError') return false; // user cancelled
+  // Treat network errors as retryable
+  if (err && (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND' || err.code === 'ETIMEDOUT' || err.message?.includes('fetch failed'))) {
+    return true;
+  }
+  return false;
 }
 
 function createOpenAICompatProvider({ name, url, model, apiKey }) {
@@ -60,9 +73,11 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
       }
       if (!response.ok) {
         handleProviderFailure(name, response.status);
-        const err = new Error(classifyStatus(response.status));
+        const classified = classifyStatus(response.status);
+        const err = new Error(classified.message);
         err.code = 'PROVIDER_UNAVAILABLE';
         err.providerStatus = response.status;
+        err.retryable = classified.retryable;
         throw err;
       }
       const data = await response.json();
@@ -86,9 +101,11 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
       }
       if (!response.ok) {
         handleProviderFailure(name, response.status);
-        const err = new Error(classifyStatus(response.status));
+        const classified = classifyStatus(response.status);
+        const err = new Error(classified.message);
         err.code = 'PROVIDER_UNAVAILABLE';
         err.providerStatus = response.status;
+        err.retryable = classified.retryable;
         throw err;
       }
       const reader = response.body.getReader();
