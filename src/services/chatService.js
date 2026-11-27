@@ -1,4 +1,6 @@
 // Chat use-case layer shared by the streaming and non-streaming endpoints.
+const fs = require('fs');
+const path = require('path');
 const providers = require('../providers/index.js');
 const { getProviderForModel } = providers;
 const { buildSearchContext } = require('./searchService.js');
@@ -8,6 +10,27 @@ const { formatTodayBs, formatTodayBsDevanagari } = require('../utils/nepaliDate.
 // Only these roles may come from the client/history. A client-supplied
 // "system" message would otherwise get system-level authority.
 const ALLOWED_ROLES = new Set(['user', 'assistant']);
+
+// System prompt text lives in config/system-prompt.md. Re-read on each
+// call (the file is small) so edits take effect without a restart; if the
+// file is missing or empty we use a built-in fallback string.
+const SYSTEM_PROMPT_PATH = path.join(__dirname, '..', '..', 'config', 'system-prompt.md');
+const SYSTEM_PROMPT_FALLBACK = [
+  'You are Lumina, a helpful and honest AI assistant.',
+  "Reply in the user's language and style: English, Nepali in Devanagari, or Roman Nepali (Hinglish-style Nepali). Mirror Roman Nepali with Roman Nepali.",
+  'Never invent facts about laws, exams, fees, deadlines, syllabus or officials. If not sure, say so and point to the official source.',
+  'No web search is available in this app, so never claim to have looked anything up.',
+  "For an unknown or ambiguous term: do not guess; ask ONE short clarifying question in the user's language.",
+  'Keep answers short and structured; for study or exam help, give a short plan or checklist, then offer to go deeper.',
+].join('\n');
+function loadSystemPromptText() {
+  try {
+    const text = fs.readFileSync(SYSTEM_PROMPT_PATH, 'utf8').trim();
+    return text || SYSTEM_PROMPT_FALLBACK;
+  } catch {
+    return SYSTEM_PROMPT_FALLBACK;
+  }
+}
 
 // Tells the model what today is, because it has no clock of its own.
 // Built on every request from the server's real clock.
@@ -25,12 +48,11 @@ function buildSystemPrompt() {
       hour12: true,
     });
   return [
-    'You are Lumina, a friendly and concise AI assistant.',
-    'Reply in the language the user writes in. If the user writes Nepali (in Devanagari or Roman letters), reply in proper Nepali, not Hindi.',
+    loadSystemPromptText(),
     `Current date and time in Nepal (Asia/Kathmandu): ${fmt('Asia/Kathmandu')}.`,
     `Current date and time in UTC: ${fmt('UTC')}.`,
     `Today's Nepali (BS) date: ${formatTodayBs()} (${formatTodayBsDevanagari()}).`,
-    'For any question about today, the date, the day or the time, use only the values above. Never guess.',
+    'For any question about today, the date, the time or the day, use only the values above. Never guess.',
     'If asked for the Nepali (BS) date, give the BS date above. Never guess or calculate it yourself.',
   ].join('\n');
 }

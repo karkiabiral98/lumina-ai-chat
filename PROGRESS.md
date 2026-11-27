@@ -1,5 +1,12 @@
 # Progress Report
 
+## Nepal system-prompt task — COMPLETED (2026-11-27)
+
+- `config/system-prompt.md` (new, 19 lines / ~150 words): identity, Nepal vocabulary names, honesty rules, ONE-clarifying-question rule, style rules.
+- User-provided rewrite of `config/system-prompt.md` applied (2026-11-27): 7 ACCURACY RULES incl. no-live-internet + search-source rules; test assertion updated to `Bikram Sambat`; eval 8/8, `npm test` ×3 → 107/0.
+- `src/services/chatService.js`: `loadSystemPromptText()` re-reads the file each call (no restart needed) with a built-in fallback; `buildSystemPrompt()` prepends it before the date/BS lines.
+- `tests/chatService.test.js`: 7 new tests (BS line, Nepal vocab, honesty/clarification rules, no stale digits, size limits, fallback-on-missing-file) + `tests/tools/eval-nepal.js` (8 static eval cases). Revert-proof proven: removing a rule makes the test fail. `npm test` ×3 → 107 pass / 0 fail.
+
 ## Redesign Phase A — design tokens + chat shell (started 2026-11-26)
 
 **Status: Phase A COMPLETE (2026-11-26). Screenshots done in light+dark on PORT=3999; all 18 contrast pairs pass WCAG AA in both themes.**
