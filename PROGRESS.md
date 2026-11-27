@@ -1,5 +1,22 @@
 # Progress Report
 
+## Chat-screen layout fix — CSS-only (2026-11-27, branch redesign-theme)
+
+**Done (Step 2): CSS edits to `public/style.css` only. Brace-balanced, no class/id renames. Not yet verified in browser (Step 3 pending).**
+- Shell: `html,body`→`100dvh`; dropped `.app` `max-width` cap (full-bleed), `--max-width` now sizes the inner column only; sidebar `280px`→`260px` (+ `margin-left:-260px` collapsed).
+- `.chat`: `overflow-x:hidden`, token `background:var(--color-bg)`, thin scrollbar (`scrollbar-width:thin`+`::-webkit-scrollbar`); 48rem centered column (`width:min(100%,var(--max-width));margin-inline:auto`) on `.message-row`/`.error-bubble`; user bubble capped at 85% hugging right.
+- Wrapping: `min-width:0` on `.message-row`/`.message`/`.message.bot > *`; `overflow-wrap:anywhere` on messages/lists/links; `.message img`/`table` `max-width:100%`; table own-scroll via `display:block;overflow-x:auto` (no markup change).
+- Type: `.message` 0.96→1rem; headings 1.5/1.25/1.125rem weight 600; p/ul/ol spacing in em; code 0.86→0.875rem; thin scrollbars on `pre`/`table`.
+- Composer + hint centered on the same 48rem column; error-bubble 90% cap removed; mobile 640px: 16px padding, `.msg-action`/`.attach-btn` ≥40px, user bubble 92%.
+
+- **Step 3 (verified in Playwright, PORT=3999, temp DB):** seeded a document conversation (headings/list/table/long code/long URL) and captured both themes at 1366×720 and 390×844 → screenshots `step3-{dark,light}-{1366x720,390x844}.png`.
+  - 1366×720 (sidebar open, desktop): chat column `.message-row` width **768px** (=48rem) centred; `.chat` background = theme token (`rgb(17,17,19)` dark / `rgb(255,255,255)` light), `overflow-x:hidden`, `scrollbar-width:thin`; page overflow-x **0**; user bubble max-width **652px** (85% of 768) hugging right; table + long code block scroll inside their own box (no page-level horizontal scroll); composer and hint centred on the same 768px column.
+  - 390×844 (mobile): chat x=0 w=390, rows **348px** (390 − 2×16px padding) centred; user bubble **348px** at max **92%**; composer x=16 w=358; page overflow-x **0**; tap targets ≥40px; theme toggle works light↔dark, backgrounds follow tokens in both.
+  - Console: 1 pre-existing error (vendor motion TypeError) + 2 pre-existing font 403s — unrelated to this CSS change; no new errors from it.
+
+- **Step 4 (verified):** `node --check` clean (no JS touched); `npm test` ×3 identical → **107 pass / 0 fail / 34 suites** (baseline at commit b7510d9); `git status --short` → only `M PROGRESS.md`, `M public/style.css` + 4 screenshot PNGs + `.playwright-mcp/`; nothing under `data/`, `.env` untouched; temp DB deleted.
+- **Next: user commits with the printed git commands.**
+
 ## Nepal system-prompt task — COMPLETED (2026-11-27)
 
 - `config/system-prompt.md` (new, 19 lines / ~150 words): identity, Nepal vocabulary names, honesty rules, ONE-clarifying-question rule, style rules.
@@ -133,3 +150,26 @@ Run live end-to-end test: start server on PORT=3999, register user, POST /api/ch
 ### Git status
 M PROGRESS.md M package-lock.json M package.json M public/script.js M src/config/index.js M src/controllers/chatController.js M src/providers/index.js M src/providers/openaiCompat.js M src/providers/router.js M src/services/chatService.js M tests/helpers/testServer.js M tests/models.test.js ?? tests/modelResolution.test.js ?? tests/modelRouterSuccess.test.js ?? tests/routerErrors.test.js ?? tests/xss.test.js
 All modified/new files are covered by the 100 passing tests.
+
+## HANDOFF (answer-vanishes bug)
+
+### What was verified with evidence
+- Working tree clean at commit `b7510d9` (git status --short empty).
+- Key client functions read in `public/script.js`:
+  - `runAssistant` (line 1019) — stream-end success path at 1126–1143: `if (reply.trim()) { messages.push(...); try { await addMessage('assistant', ...) } catch { showToast('Could not save the response'); } }` then `renderMessages()` at 1143.
+  - `sendMessage` (line 1181) — posts user message, `currentConv = data.conversation`, `renderMessages()`, then `await runAssistant(...)`.
+  - `addMessage` (line 253) — early-returns `null` if `!currentConv` (line 254) without throwing, so the catch at 1139 never fires.
+  - `renderMessages` (line 861) — `chat.innerHTML = ''` (863), rebuilds from `currentConv.messages` (864–873); if the assistant message isn't in the array, the streamed bubble vanishes.
+- Server endpoint `/api/chat/stream` (`src/controllers/chatController.js:254–374`) **never persists the assistant message**; persistence is client-only via `POST /api/conversations/:id/messages` → `src/controllers/conversationController.js:46–66` → `src/db/conversations.js:119–141`.
+- Candidate root causes in client stream-end code: `if (reply.trim())` guard skips save on empty reply; `addMessage` silent null on `!currentConv`; `renderMessages` full re-render drops bubble if save failed.
+
+### What was NOT verified
+- Live end-to-end reproduction (blocked by 401 on `/api/auth/me` due to Node `fetch` not sharing cookies).
+- Browser evidence (screenshots, console logs during actual stream).
+- Root cause confirmation (Phase 2 gate NOT passed — no command output proving which specific path triggers the vanish).
+
+### Repro script status
+- `.tmp-test/repro.js` exists but is **incomplete**: it starts a mock router on 3998 and main app on 3999, registers + logs in (200), but `GET /api/auth/me` returns 401 because `undici`/`fetch` does not carry the session cookie across requests. The script crashes at line 136 (`convData.conversation.id` undefined).
+
+### Single next step
+Fix `.tmp-test/repro.js` to capture `set-cookie` headers from the register/login responses and echo them as a `Cookie:` header on subsequent requests. Then finish the mocked-router repro on 3998/3999 and inspect the conversation's messages in the DB to confirm whether the assistant message was persisted. After that, stop — do not commit.
