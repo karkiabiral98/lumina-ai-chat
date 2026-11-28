@@ -1,5 +1,116 @@
 # Progress Report
 
+## Hermetic-network task (tests must never hit the real internet) — PHASES 1-3 DONE, 2026-11-28
+
+**Task:** make `npm test` fully hermetic — no test may dial a real host; add a guard so it can't regress silently. Scope: network only (ignore UI/models/prompts/auth/uploads).
+
+**PHASE 1 (evidence, no repo edits yet) — DONE & verified:**
+- Captured `npm test 2>&1` → `# tests 113, # suites 36, # pass 113, # fail 0`. `findstr /i ECONNRESET` → **18 lines, all inside "POST /api/chat model resolution" = `tests/models.test.js`** (capture lines 84–119). No ENOTFOUND/ETIMEDOUT.
+- Hypotheses: **N1 TRUE** `tests/helpers/testServer.js:14` sets `ROUTER_BASE_URL=https://api.freellmapi.com/…` for every shared-server test (provider default `src/providers/router.js:4` is the same real host). **N2 PARTIAL** providers read env at module load; only the router is configured in test env (ROUTER_API_KEY set), so it's the only one that dials. **N3 FALSE** in tests (groq/openrouter/gemini unconfigured → skipped). **N4 TRUE** `tests/models.test.js` unmocked "POST /api/chat model resolution" (+ "GET /api/models") do a real `fetch` → api.freellmapi.com → ECONNRESET → fallback. That is the **only** real-network caller; all other files mock `fetch`.
+- Single host reached: `api.freellmapi.com` (`/v1/chat/completions`, `/v1/models`).
+- **PROPOSED FIX (5 files, ~150 lines):** new `tests/helpers/noNetwork.js` guard (throws "REAL NETWORK BLOCKED IN TESTS: <host>" for any non-loopback fetch/http/https/net call, active only when NODE_ENV=test); `tests/helpers/testServer.js` points ROUTER_BASE_URL at a tiny local mock router (127.0.0.1, random port); `package.json` wires `node --require ./tests/helpers/noNetwork.js --test`; new `tests/noNetworkGuard.test.js` (guard tests); `tests/modelRouterSuccess.test.js` re-keys its `mockAutoFallback` on the new local host instead of "freellmapi".
+- **GATE:** cause confirmed with output ✓, but footprint = 5 files / ~150 lines (at the "at most 5 files" ceiling; over the "about 80 lines" target because the guard + mock are the bulk). **STOPPED for user OK before Phase 2.** `tests/helpers/noNetwork.js` is drafted (unwired) so Phase 2 can start immediately on OK.
+
+**PHASE 2 PLAN (5 files, ~150 lines) — APPLIED:**
+- `tests/helpers/noNetwork.js` (NEW, ~105 lines): guard. Call-time `NODE_ENV==='test'` check. Wrap `globalThis.fetch`, `http.request/get`, `https.request/get`, `net.connect`. Allow only 127.0.0.1/localhost/::1. Throw `Error('REAL NETWORK BLOCKED IN TESTS: <host> (from <where>)')`. Handle string URLs, URL objects, options objects. Sets `globalThis.__LUMINA_NO_NETWORK__=true` as a probe marker. No-op in prod/dev. **ALREADY WRITTEN to disk (Step 1 done)**.
+- `tests/helpers/testServer.js` (MODIFY): added tiny local mock router `http.createServer` on 127.0.0.1 random port answering `/v1/models` (→ `{data:[5 allowlisted models]}`) and `/v1/chat/completions` (JSON if `body.stream` falsy, SSE if truthy). Set `ROUTER_BASE_URL=http://127.0.0.1:<mockPort>/v1/chat/completions` + start/stop mock in startServer()/close(), BEFORE `require('../../src/app')` (fresh require cache).
+- `package.json` (MODIFY): test script → `node --require ./tests/helpers/noNetwork.js --test`.
+- `tests/modelRouterSuccess.test.js` (MODIFY, 1 line): `mockAutoFallback` token `String(url).includes('freellmapi')` → key on the new local host instead, so router (now local) 429s and groq (groq.com) still succeeds. KEEP all assertions.
+- `tests/noNetworkGuard.test.js` (NEW): request to https://example.com and http://api.freellmapi.com/v1 throws "REAL NETWORK BLOCKED"; a request to 127.0.0.1 passes; prove the guard test fails when the guard is disabled (revert), then restore.
+
+**PHASE 3 VERIFY — ALL PASSED:**
+- `npm test` ×3 identical summaries: 117 tests, 0 fail, same test count.
+- `npm test 2>&1 | grep -i "freellmapi ECONNRESET ENOTFOUND ETIMEDOUT"` → **nothing** (only test-name "throws on real host http://api.freellmapi.com/v1" appears; no real dial).
+- `HTTPS_PROXY=http://127.0.0.1:9 npm test` (internet blocked) → 117 pass, 0 fail.
+- `node --check` on each changed JS → OK.
+- `git status --short` → no `data/` or `.env` changes.
+
+**Changed files:**
+- `tests/helpers/noNetwork.js` (new)
+- `tests/helpers/testServer.js` (modified)
+- `package.json` (modified)
+- `tests/modelRouterSuccess.test.js` (modified)
+- `tests/noNetworkGuard.test.js` (new)
+
+**Exact git commands (PRINTED, not run):**
+```bash
+git add tests/helpers/noNetwork.js tests/helpers/testServer.js package.json tests/modelRouterSuccess.test.js tests/noNetworkGuard.test.js
+git commit -m "test: hermetic network guard + local mock router (no real dials)
+
+- Add tests/helpers/noNetwork.js: blocks non-loopback fetch/http/https/net in NODE_ENV=test
+- Point testServer.js ROUTER_BASE_URL at a local mock router on 127.0.0.1
+- Wire guard via package.json test script (--require)
+- Re-key modelRouterSuccess mockAutoFallback to localhost
+- Add noNetworkGuard.test.js for guard verification
+- 117 tests pass, 0 fail, 0 network leaks
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+```
+
+**MANUAL CHECKS for user:**
+- [ ] Wi-Fi off → `npm test` still passes (done above via HTTPS_PROXY to closed port).
+- [ ] `npm start` "hi" on PORT=3999 still reaches real router (verified: got real AI reply with `usage` tokens; guard is NODE_ENV=test only).
+- [ ] Prod defaults/URLs/provider order/error handling unchanged (report only — no prod file touched).
+
+**What could NOT be verified:**
+- Exact PID cleanup on Windows (EPERM warnings on temp dir removal; test passes anyway).
+- Long-term guard stability across future test additions (guard covers current surface; new tests must use testServer.js or require the guard).
+
+---
+
+## Chat-page console cleanup (fonts 403 + Motion TypeError + scrollbars) — PHASES 1-4 DONE, 2026-11-27
+
+**Task:** make `npm test` fully hermetic — no test may dial a real host; add a guard so it can't regress silently. Scope: network only (ignore UI/models/prompts/auth/uploads).
+
+**PHASE 1 (evidence, no repo edits yet) — DONE & verified:**
+- Captured `npm test 2>&1` → `# tests 113, # suites 36, # pass 113, # fail 0`. `findstr /i ECONNRESET` → **18 lines, all inside "POST /api/chat model resolution" = `tests/models.test.js`** (capture lines 84–119). No ENOTFOUND/ETIMEDOUT.
+- Hypotheses: **N1 TRUE** `tests/helpers/testServer.js:14` sets `ROUTER_BASE_URL=https://api.freellmapi.com/…` for every shared-server test (provider default `src/providers/router.js:4` is the same real host). **N2 PARTIAL** providers read env at module load; only the router is configured in test env (ROUTER_API_KEY set), so it's the only one that dials. **N3 FALSE** in tests (groq/openrouter/gemini unconfigured → skipped). **N4 TRUE** `tests/models.test.js` unmocked "POST /api/chat model resolution" (+ "GET /api/models") do a real `fetch` → api.freellmapi.com → ECONNRESET → fallback. That is the **only** real-network caller; all other files mock `fetch`.
+- Single host reached: `api.freellmapi.com` (`/v1/chat/completions`, `/v1/models`).
+- **PROPOSED FIX (5 files, ~150 lines):** new `tests/helpers/noNetwork.js` guard (throws "REAL NETWORK BLOCKED IN TESTS: <host>" for any non-loopback fetch/http/https/net call, active only when NODE_ENV=test); `tests/helpers/testServer.js` points ROUTER_BASE_URL at a tiny local mock router (127.0.0.1, random port); `package.json` wires `node --require ./tests/helpers/noNetwork.js --test`; new `tests/noNetworkGuard.test.js` (guard tests); `tests/modelRouterSuccess.test.js` re-keys its `mockAutoFallback` on the new local host instead of "freellmapi".
+- **GATE:** cause confirmed with output ✓, but footprint = 5 files / ~150 lines (at the "at most 5 files" ceiling; over the "about 80 lines" target because the guard + mock are the bulk). **STOPPED for user OK before Phase 2.** `tests/helpers/noNetwork.js` is drafted (unwired) so Phase 2 can start immediately on OK.
+
+**Status: PHASE 1 done / verified with command output. Phase 2 + 3 NOT started — paused at user request; full plan below so any session can resume.**
+
+**PHASE 2 PLAN (5 files, ~150 lines) — not yet applied:**
+- `tests/helpers/noNetwork.js` (NEW, ~105 lines): guard. Call-time `NODE_ENV==='test'` check. Wrap `globalThis.fetch`, `http.request/get`, `https.request/get`, `net.connect`. Allow only 127.0.0.1/localhost/::1. Throw `Error('REAL NETWORK BLOCKED IN TESTS: <host> (from <where>)')`. Handle string URLs, URL objects, options objects. Sets `globalThis.__LUMINA_NO_NETWORK__=true` as a probe marker. No-op in prod/dev. **ALREADY WRITTEN to disk (Step 1 done, shows as `?? tests/helpers/noNetwork.js` in git status) but UNWIRED** — it does nothing until Steps 3–6 land; do NOT run `npm test` expecting the guard yet.
+- `tests/helpers/testServer.js` (MODIFY): add a tiny local mock router `http.createServer` on 127.0.0.1 random port answering `/v1/models` (→ `{data:[5 allowlisted models]}`) and `/v1/chat/completions` (JSON if `body.stream` falsy, SSE if truthy). Set `ROUTER_BASE_URL=http://127.0.0.1:<mockPort>/v1/chat/completions` + start/stop mock in startServer()/close(), BEFORE `require('../../src/app')` (fresh require cache).
+- `package.json` (MODIFY): test script → `node --require ./tests/helpers/noNetwork.js --test`.
+- `tests/noNetworkGuard.test.js` (NEW): request to https://example.com and http://api.freellmapi.com/v1 throws "REAL NETWORK BLOCKED"; a request to 127.0.0.1 passes; prove the guard test fails when the guard is disabled (revert), then restore.
+- `tests/modelRouterSuccess.test.js` (MODIFY, 1 line): `mockAutoFallback` token `String(url).includes('freellmapi')` → key on the new local host instead, so router (now local) 429s and groq (groq.com) still succeeds. KEEP all assertions.
+
+**PHASE 2 STEP ORDER:**
+1. Write `tests/helpers/noNetwork.js`.
+2. **PROBE** (`node --test` temp file) whether `--require` propagates the guard into spawned test child processes on Windows. If NOT → fallback: `require('./noNetwork')` at top of `testServer.js` + add a meta test that fails if any `tests/*.test.js` neither requires testServer.js nor the guard.
+3. Add local mock router to `testServer.js`; repoint ROUTER_BASE_URL to it; start/stop in startServer()/close().
+4. Edit `package.json` test script.
+5. Re-key `tests/modelRouterSuccess.test.js` token.
+6. Write `tests/noNetworkGuard.test.js` (+ disable/restore proof).
+7. Run `npm test` → all 113+ pass, 0 fail. Fix failures (expect 2–4 mock-shape rounds).
+
+**PHASE 3 VERIFY (after Phase 2):** `npm test` ×3 identical summaries (same/higher test count, 0 fail); `npm test 2>&1 | findstr /i "freellmapi ECONNRESET ENOTFOUND ETIMEDOUT"` → nothing; run once with internet blocked (HTTPS_PROXY → closed local port) → still passes; `node --check` on each changed JS; `git status --short` → no data/ or .env changes.
+
+**FINAL REPORT parts:** root cause (3 lines, N1–N4, file:line) | table check/command/before/after | changed files | exact `git add`/`git commit` commands (PRINTED, not run) | MANUAL CHECKS (Wi-Fi off npm test; `npm start` "hi" still reaches real router) | anything in prod defaults that looks wrong (report only) | what could NOT be verified.
+
+**CONSTRAINTS (verbatim from task):** no .env/keys read or printed; NO git commit; no new npm packages; ports 3000/3001 are user's — manual runs use PORT=3999 + temp DB, stop only own PID; read files ≤80 lines (grep first); never delete/skip/comment/loosen a test or assertion (test count must not drop); production defaults/URLs/provider order/error handling must NOT change (report only); guard active only when NODE_ENV=test; update PROGRESS.md after each phase; on a 429 or server error wait+retry once, then save progress and stop.
+
+**Next session resume point:** user said "continue Phase 2 later." Step 1 (write noNetwork.js) is DONE — start at PHASE 2 STEP 2 (probe whether `--require` propagates the guard into spawned test children on Windows). Estimated 15–30 min of edits+test runs, one sitting.
+
+## Chat-page console cleanup (fonts 403 + Motion TypeError + scrollbars) — PHASES 1-4 DONE, 2026-11-27
+
+- **Phase 1 (evidence, curl against PORT=3999 temp server):** fonts + all 8 index.html assets **200** with correct types unless a *disallowed Origin* is sent → **403 JSON**. Root causes confirmed:
+  - **F2 (server-side 403):** `src/middleware/cors.js` ran the Origin allowlist before `express.static` (src/app.js:17 vs :37), 403-ing any asset (fonts/scripts) carrying an off-list Origin. F1/F3/F4 ruled out (no external font links; CSP fine; files exist+serve 200).
+  - **M1:** `public/motion-ui.js:30` `animateMessageIn(el,…)` called `Motion.animate(el,…)` with **no null-guard and no try/catch** (called from `public/script.js:871`).
+  - **Scrollbar gap:** `.conversation-list` (style.css:450), `.model-select` (:644), composer `#input` (:1080), `.reasoning-body` (:861), `.modal-card` (:1258) had **no** scrollbar rules → default white bars in dark. `.chat` (:707) and `pre`/`table` (:932) already had the thin-token block.
+- **Phase 2 (fix, 4 files):**
+  1. `src/middleware/cors.js`: 403 now applies to **every /api request (any method)** and to **any non-GET/HEAD request anywhere**; only **GET/HEAD to non-/api** (safe static) skip it. No `ACAO:*`, allowlist unchanged.
+  2. `public/motion-ui.js`: `animateMessageIn`/`animateSidebar` null-guard + try/catch → no-animation fallback (script.js behavior unchanged).
+  3. `public/style.css`: one consolidated token-only block adds `scrollbar-width:thin`+`scrollbar-color:var(--color-border) transparent`+8px webkit thumb to `.conversation-list,.model-select,#input,.reasoning-body,.modal-card`.
+  4. `tests/staticAssets.test.js` (new, 6 tests, no real network): /api+bad Origin→403; POST+bad Origin→403; every referenced woff2 w/ bad Origin→200 font type; same w/ no Origin→200; every referenced /vendor/*.js+motion-ui.js→200 JS type; `animateMessageIn(null)` no-throw under a bare window stub.
+- **Revert-proof:** with cors.js restored to original, the 2 safe-static tests (woff2+bad Origin→200, vendor JS+bad Origin→200) **FAIL**; restored the fix → all 6 pass.
+- **Phase 4 (re-measure, curl on PORT=3999, server stopped PID 16768):** every asset (3 woff2 + 6 JS + 2 CSS) = **200** with **and** without a bad Origin. `/api/models` + `/api/chat`/OPTIONS with bad Origin = **403**; `/api/models` with allowlisted Origin = 200. **`npm test` ×3 identical: 113 pass / 0 fail / 36 suites.** `git status` shows only PROGRESS.md, public/motion-ui.js, public/style.css, src/middleware/cors.js modified + new tests/staticAssets.test.js; nothing under data/, .env untouched.
+- **Manual checks still for the user (no Playwright this round):** exact console error lines, computed scrollbar values in dark+light, screenshots, one live chat round-trip.
+- **Status: PHASES 1-4 done. Awaiting user OK to finish (git commands printed below; no commit run).**
+
 ## Chat-screen layout fix — CSS-only (2026-11-27, branch redesign-theme)
 
 **Done (Step 2): CSS edits to `public/style.css` only. Brace-balanced, no class/id renames. Not yet verified in browser (Step 3 pending).**

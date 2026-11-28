@@ -75,8 +75,8 @@ function mockRouterMissing(missingId) {
 }
 
 // Mock: the router (first provider) 429s; the fallback provider (groq) succeeds.
-// The router's URL hosts the "freellmapi" domain; groq's does not — key on that
-// so it works regardless of the exact base URL the provider was built with.
+// The router now runs on localhost; key on localhost so it works regardless of
+// the exact base URL the provider was built with.
 function mockAutoFallback() {
   originalFetch = global.fetch;
   posted = [];
@@ -84,7 +84,8 @@ function mockAutoFallback() {
     if (opts && opts.method === 'POST') {
       const body = JSON.parse(opts.body || '{}');
       posted.push(body.model);
-      if (String(url).includes('freellmapi')) {
+      const host = new URL(String(url)).hostname;
+      if (host === '127.0.0.1' || host === 'localhost') {
         return { ok: false, status: 429, json: async () => ({ error: { message: 'busy' } }) };
       }
       return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'fallback-ok' } }] }) };
