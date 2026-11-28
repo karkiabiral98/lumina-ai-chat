@@ -715,6 +715,35 @@ body {
 }
 .chat::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
 
+/* Thin token scrollbars: every remaining overflow:auto area, dark + light.
+   (.chat and .message pre/.message table already carry the same rules.) */
+.conversation-list,
+.model-select,
+#input,
+.reasoning-body,
+.modal-card {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+.conversation-list::-webkit-scrollbar,
+.model-select::-webkit-scrollbar,
+#input::-webkit-scrollbar,
+.reasoning-body::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar { width: 8px; height: 8px; }
+.conversation-list::-webkit-scrollbar-track,
+.model-select::-webkit-scrollbar-track,
+#input::-webkit-scrollbar-track,
+.reasoning-body::-webkit-scrollbar-track,
+.modal-card::-webkit-scrollbar-track { background: transparent; }
+.conversation-list::-webkit-scrollbar-thumb,
+.model-select::-webkit-scrollbar-thumb,
+#input::-webkit-scrollbar-thumb,
+.reasoning-body::-webkit-scrollbar-thumb,
+.modal-card::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
 /* One shared content column: 48rem (= --max-width) centred. Both row types
    span it on the same centre line; the composer below matches the width.
    The user bubble caps at 85% of the column and hugs its right edge

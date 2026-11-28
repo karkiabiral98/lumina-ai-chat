@@ -22,22 +22,31 @@
   // ── Message appear (slide + fade) ───────────────────────────────────────
   function animateMessageIn(el, duration) {
     duration = duration || 400;
+    if (!el) return function noop() {};
     if (!shouldAnimate()) {
       el.style.opacity = '1';
       el.style.transform = 'translateY(0)';
       return function noop() {};
     }
-    var ctrl = Motion.animate(el, [
-      { opacity: 0, transform: 'translateY(8px)' },
-      { opacity: 1, transform: 'translateY(0)' }
-    ], { duration: duration / 1000, easing: 'ease-out' });
-    return function cancel() { ctrl.cancel(); };
+    var ctrl;
+    try {
+      ctrl = Motion.animate(el, [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: duration / 1000, easing: 'ease-out' });
+    } catch (err) {
+      // Motion failed (invalid target, unsupported API): stay static.
+      return function noop() {};
+    }
+    return function cancel() { if (ctrl && ctrl.cancel) ctrl.cancel(); };
   }
 
   // ── Sidebar open/close (CSS transition handles the visual, this just
   //     coordinates class toggling) ───────────────────────────────────────
   function animateSidebar(panel, targetClass, opening) {
-    panel.classList.toggle(targetClass, opening);
+    if (!panel) return function noop() {};
+    try { panel.classList.toggle(targetClass, opening); }
+    catch (err) { /* panel is gone; CSS transition state is best-effort */ }
     return function noop() {};
   }
 
