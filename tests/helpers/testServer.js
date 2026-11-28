@@ -7,6 +7,11 @@ const os = require('os');
 // Create a unique temp directory for THIS test server instance
 const testTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumina-test-'));
 
+// Copy allowlist file to temp dir so each test instance has its own copy
+const allowlistSrc = path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
+const allowlistDest = path.join(testTmpDir, 'models.allowlist.json');
+fs.copyFileSync(allowlistSrc, allowlistDest);
+
 // Set test environment BEFORE loading config/app
 process.env.NODE_ENV = 'test';
 process.env.DB_PATH = path.join(testTmpDir, 'test.db');
@@ -17,6 +22,7 @@ process.env.ALLOWED_ORIGINS = 'http://localhost:3000';
 process.env.RATE_LIMIT = '100';
 process.env.UPLOAD_DIR = testTmpDir;
 process.env.UPLOAD_MAX_BYTES = '1048576';
+process.env.ALLOWLIST_PATH = allowlistDest;
 
 // Start a tiny local mock router FIRST, so ROUTER_BASE_URL points at it
 // and the router provider (src/providers/router.js) picks it up on require.

@@ -100,8 +100,9 @@ describe('GET /api/models', () => {
   });
 
   it('should return only Lumina Auto when allowlist file is missing', async () => {
-    // Path is relative to project root (where tests run from)
-    const allowlistPath = path.join(__dirname, '..', 'config', 'models.allowlist.json');
+    // Use the test server's isolated temp allowlist (ALLOWLIST_PATH env var)
+    const allowlistPath = process.env.ALLOWLIST_PATH;
+    assert.ok(allowlistPath, 'ALLOWLIST_PATH must be set by testServer');
     const backup = fs.readFileSync(allowlistPath, 'utf8');
     fs.renameSync(allowlistPath, allowlistPath + '.backup');
 

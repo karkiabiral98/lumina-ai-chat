@@ -21,7 +21,7 @@ function isSearchConfigured() {
 }
 
 function searchDisabledReason() {
-  if (!config.searchApiKey) return 'Web search is not configured on this server (SEARCH_API_KEY is not set).';
+  if (!config.searchApiKey) return 'Web search is not available right now.';
   if (config.searchProvider !== 'tavily' && config.searchProvider !== 'brave') {
     return `Web search provider "${config.searchProvider}" is not supported. Use tavily or brave.`;
   }
@@ -110,7 +110,7 @@ async function searchBrave(query, maxResults) {
 // Search the web. Returns a normalized array of { index, title, url, snippet }.
 async function searchWeb(query) {
   if (!isSearchConfigured()) {
-    throw new SearchError(searchDisabledReason() || 'Web search is not configured on this server.', 'SEARCH_NOT_CONFIGURED');
+    throw new SearchError(searchDisabledReason() || 'Web search is not available right now.', 'SEARCH_NOT_CONFIGURED');
   }
   const q = String(query || '').trim().slice(0, 400);
   if (!q) return [];

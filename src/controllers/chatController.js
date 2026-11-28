@@ -85,8 +85,9 @@ async function fetchRouterModels() {
 const MODEL_BLOCK_PATTERN = /claude|opus|sonnet|haiku|uncensored|unmoderated|guard|embed|rp|nymphaea|fusion/i;
 
 function loadModelAllowlist() {
+  const allowlistPath = process.env.ALLOWLIST_PATH || path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
   try {
-    const raw = fs.readFileSync(path.join(__dirname, '..', '..', 'config', 'models.allowlist.json'), 'utf8');
+    const raw = fs.readFileSync(allowlistPath, 'utf8');
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(item => item && typeof item.id === 'string');

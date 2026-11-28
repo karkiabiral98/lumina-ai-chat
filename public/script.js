@@ -1244,7 +1244,7 @@ function enterToSend() {
 }
 function autoGrow() {
   input.style.height = 'auto';
-  input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  input.style.height = Math.min(input.scrollHeight, 214) + 'px';
 }
 input.addEventListener('input', autoGrow);
 input.addEventListener('keydown', (e) => {
@@ -1520,7 +1520,7 @@ async function loadSearchStatus() {
     return;
   }
   webSearchEnabled = false;
-  searchToggle.hidden = false;
+  searchToggle.hidden = true;
   searchToggle.disabled = true;
   searchToggle.setAttribute('aria-pressed', 'false');
   searchToggle.title = 'Web search is not available';

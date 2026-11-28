@@ -35,4 +35,61 @@ This isolates each test server instance with its own allowlist file, eliminating
 
 ---
 
-## PHASE 2 — FIX (next)
+## POLISH PHASE 2 — THEME & UI REFINEMENT (done)
+
+### Contrast Verification
+
+| Theme | Pair | FG | BG | Ratio | Req | Pass |
+|-------|------|-----|-----|-------|-----|------|
+| light | text on bg (body) | #1A1A1A | #FFFFFF | 17.40 | 4.5 | ✅ |
+| light | text on surface | #1A1A1A | #F5F5F5 | 15.96 | 4.5 | ✅ |
+| light | muted on bg | #888888 | #FFFFFF | 3.54 | 3.0 | ✅ |
+| light | muted on sidebar | #888888 | #F7F7F8 | 3.31 | 3.0 | ✅ |
+| light | send icon on button | #FFFFFF | #1A1A1A | 17.40 | 3.0 | ✅ |
+| dark | text on bg (body) | #ECECEC | #000000 | 17.78 | 4.5 | ✅ |
+| dark | text on surface | #ECECEC | #1A1A1A | 14.73 | 4.5 | ✅ |
+| dark | muted on bg | #888888 | #000000 | 5.92 | 3.0 | ✅ |
+| dark | muted on sidebar | #888888 | #0A0A0A | 5.58 | 3.0 | ✅ |
+| dark | send icon on button | #000000 | #ECECEC | 17.78 | 3.0 | ✅ |
+
+All 10 pairs pass. Dark `--color-text-muted` remains `#888888` (meets 3:1 UI threshold).
+
+### Selector | Before | After
+
+| Selector | Before | After |
+|----------|--------|-------|
+| `:root` (light tokens) | missing 4 tokens | Added `--border-subtle:#E5E5E5`, `--border-strong:#D0D0D0`, `--surface-hover:#ECECEC`, `--surface-raised:#FFFFFF` |
+| `[data-theme="dark"]` tokens | missing 4 tokens | Added `--border-subtle:#262626`, `--border-strong:#3D3D3D`, `--surface-hover:#232323`, `--surface-raised:#212121` |
+| `@media (prefers-color-scheme: dark)` tokens | missing 4 tokens | Added same 4 dark tokens |
+| `.new-chat-btn` | `border:1px solid var(--bg-tertiary)`, `bg:var(--surface-elevated)`, hover `border-color:var(--accent-primary)` | `bg:var(--surface)`, hover `bg:var(--surface-hover);color:var(--accent-primary)`; no border; keeps `:focus-visible` |
+| `.example-prompt` | `border:1px solid var(--bg-tertiary)`, `box-shadow:var(--shadow-soft)`, 0.88rem/600w | `bg:var(--surface)`, 0.9375rem/500w, hover `bg:var(--surface-hover)`; no border/shadow; keeps `:focus-visible` |
+| `.sidebar-search` | `border-bottom:1px solid var(--bg-tertiary)` | Removed |
+| `.profile` | `border-top:1px solid var(--bg-tertiary)` | Removed |
+| `.sidebar-footer` | `border-top:1px solid var(--bg-tertiary)` | `border-top:1px solid var(--border-subtle)` (only divider kept) |
+| `.message hr` | `margin:1.5em 0; background:var(--color-border); opacity:0.08` | `margin:1.25rem 0; background:var(--border-subtle)` |
+| `.composer` | flex, no wrap, align-items:center | `flex-wrap:wrap; min-height:52px; border-radius:28px; bg:var(--surface); box-shadow:var(--shadow-medium)` |
+| `#input` (textarea) | `max-height:160px; padding:8px 0` | `max-height:calc(1.55em*8+20px) (~214px); padding:10px 0` |
+| `.search-toggle` | `border:1px solid var(--color-border)`, hover `bg:var(--color-hover)` | `border:none`, hover `bg:var(--surface-hover)`; keeps `:focus-visible` |
+| `.attach-btn` | `bg:transparent`, `border:1px solid var(--border)`, hover `bg:var(--bg-tertiary)` | `bg:var(--surface)`, `border:none`, hover `bg:var(--surface-hover);color:var(--text-primary)`; keeps `:focus-visible` |
+| `.welcome-title` | `clamp(1.6rem,4vw,2.15rem)` | `clamp(1.75rem,3vw,2rem)` weight 600 |
+| `.example-prompt` text | 0.88rem, weight 600 | 0.9375rem, weight 500 |
+| `.conversation-item` (sidebar) | default weight | weight 500 |
+| `.composer-hint` | 0.7rem | 0.75rem |
+| `public/index.html` composer DOM | attach btn inside `.composer-actions` (right side) | attach btn + hidden input moved before textarea → left / textarea middle / send right |
+| `public/script.js` `autoGrow` cap | 160px | 214px (matches CSS ~8 lines) |
+| `loadSearchStatus` disabled branch | `searchToggle.hidden = false` | `searchToggle.hidden = true` (display:none when disabled) |
+
+### Changed Files
+
+- `public/style.css` — tokens, borders, typography, composer layout, hover/focus states
+- `public/index.html` — composer DOM reorder (attach left, textarea middle, send right)
+- `public/script.js` — `autoGrow` cap sync; `loadSearchStatus` hidden when disabled
+
+### Verification Results
+
+- `node tests/tools/check-contrast.js` → ✅ All 10 pairs pass (both themes)
+- `grep "border: 1px solid var(--bg-tertiary)" public/style.css` → 6 hits remain (scroll-bottom, secondary-btn, text-input, modal-card, settings-row, cookie-banner) — **none on step-2 controls** (new-chat-btn, example-prompt, search-toggle, attach-btn, sidebar-search, sidebar-footer, profile) ✅
+- `grep "#[0-9a-fA-F]\{3,8\}" public/style.css` → hex only in `:root`, `[data-theme="dark"]`, `@media` token blocks ✅
+- `node --check public/script.js` → ✅ No syntax errors
+- `npm test` ×3 → ✅ 118 pass / 0 fail each run
+- `git status --short` → no changes under `data/` or `.env` ✅
