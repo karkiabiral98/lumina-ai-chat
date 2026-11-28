@@ -1523,11 +1523,9 @@ async function loadSearchStatus() {
   searchToggle.hidden = false;
   searchToggle.disabled = true;
   searchToggle.setAttribute('aria-pressed', 'false');
-  const reason = (status && status.reason) || 'Web search is not configured on this server.';
-  searchToggle.title = reason;
+  searchToggle.title = 'Web search is not available';
   if (searchHint) {
-    searchHint.textContent = 'Web search is off: ' + reason + ' ';
-    searchHint.hidden = false;
+    searchHint.hidden = true;
     searchHint.classList.remove('active');
   }
 }
