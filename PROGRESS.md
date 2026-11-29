@@ -67,6 +67,14 @@ This isolates each test server instance with its own allowlist file, eliminating
 
 - Added missing `--surface` (→`--color-surface`) + `--input-muted` (#A3A3A3) tokens to all 3 theme blocks; fixed 4 pre-existing + 4 new `var(--surface)` fills that were silently falling back; every control ring now routes through one `--focus-ring-color` token (26 uses), no bright/white ring survives.
 - `node tests/tools/check-contrast.js` → ✅ 18/18 pairs pass both themes (tool extended: brand on bg/surface, placeholder on surface, focus ring on bg; `color-mix` now resolved via `blendOver`). `npm test` ×3 → ✅ 118 pass / 0 fail.
+
+---
+
+## TRACK 3 — Backend Security Audit & Hardening (2026-11-29)
+
+- **All 17 items (3a–3p) completed with evidence and tests.** New `SECURITY.md` (what/why/how + report channel + 10 documented divergences) and extended `SECURITY_AUDIT.md` table (item|status|evidence|remaining risk). No "fully secure" claim.
+- **Auth/Uploads/Input/Rates/CORS/Headers/Debug/DB/Secrets/Files/Deps** pinned by tests: 184/184 pass ×3 (2026-11-29 wrap-up). Key deltas: argon2id 19456/2/1, dummy-hash timing floor, 4 MB/4-file upload limits (not 5 MB/3), DOMPurify keeps inline `style=""` (CSP mitigates), no per-user daily cap, no SESSION_SECRET (DB-backed tokens), `requireAdmin` dead code.
+- **Evidence recorded:** Track 3 Evidence Ledger appended to `FINAL_TASKS.md` with exact commands/results.
 - MANUAL (needs a browser): composer pill look (attach-left / send-right), sidebar search fill + focus, active history fill + hover icons, leaf logo in header/empty-state/fav icon, thin scrollbars + hr line in both themes.
 
 ## POLISH PHASE 2 — THEME & UI REFINEMENT (done)
