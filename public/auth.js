@@ -50,6 +50,31 @@ function redirectTarget() {
   return '/';
 }
 
+// Show/hide toggle for password fields. Self-hosted, no dependency.
+// The toggle lives in the DOM on each auth page; this wires them all.
+function wirePasswordToggles() {
+  document.querySelectorAll('.password-toggle').forEach(function (toggle) {
+    if (toggle.dataset.wired === 'true') return;
+    toggle.dataset.wired = 'true';
+    var input = toggle.closest('.password-wrapper') ? toggle.closest('.password-wrapper').querySelector('input') : null;
+    if (!input) return;
+    toggle.addEventListener('click', function () {
+      var showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      toggle.setAttribute('aria-pressed', String(!showing));
+      toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      var eye = toggle.querySelector('.icon-eye');
+      var eyeOff = toggle.querySelector('.icon-eye-off');
+      if (eye) eye.hidden = showing;
+      if (eyeOff) eyeOff.hidden = !showing;
+    });
+  });
+}
+
 window.authRequest = authRequest;
 window.wireAuthForm = wireAuthForm;
 window.redirectTarget = redirectTarget;
+window.wirePasswordToggles = wirePasswordToggles;
+
+// Scripts load at the end of <body>, so the DOM is ready.
+wirePasswordToggles();

@@ -890,7 +890,7 @@ function renderEmptyState() {
   emptyState.className = 'empty-state';
   emptyState.id = 'empty-state';
   emptyState.innerHTML = `
-    <div class="welcome-badge" aria-hidden="true">
+    <div class="welcome-badge" aria-hidden="true" style="color: var(--brand);">
       <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M16 2C10 9 8 14 7 20C6 25 9 29 13 29C17 29 21 24 22 17C23 12 20 7 16 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
         <path d="M16 12C13 15 12 18 12 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>

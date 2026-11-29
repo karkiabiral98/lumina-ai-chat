@@ -1,5 +1,3 @@
-# PROGRESS.md — Flaky Test Suite Fix
-
 ## PHASE 1 — REPRODUCE AND MEASURE (done)
 
 ### Experiment Results
@@ -8,6 +6,23 @@
 |------------|------|------|------|-------|
 | Full suite (default concurrency) | 10 | 118 / 117 / 118 / 117 / 117 / 117 / 118 / 117 / 118 / 118 | 0 / 1 / 0 / 1 / 1 / 1 / 0 / 1 / 0 / 0 | 6/10 runs had 1 failure |
 | modelRouterSuccess + routerErrors alone | 10 | 118 (all) | 0 / 10 | 0 failures in isolation |
+
+## PHASE 2 — TRACK 2 COMPLETION (done 2025-11-28)
+
+### Track 2.2–2.5: Frontend Correctness Achieved
+- Restyled 7 non-chat pages to match chat theme (tokens.css, self-hosted Inter, new logo)
+- CSP updated: font-src 'self' only, no gstatic/googleapis; privacy/terms text updated
+- Added tests/pages.test.js (36/36 pass) with CSP pinning and page structure validation
+- Verified accessibility: labels, aria, focus, 40px tap targets, password toggles, validation states
+- Evidence: 155/155 tests ×3, contrast 18/18, clean font grep, syntax clean
+
+### Files Modified
+- Added: public/tokens.css, public/pages.css, public/theme-init.js, tests/pages.test.js
+- Updated: 7 HTML pages, public/auth.js, src/middleware/security.js, tests/security.test.js
+- Removed: auth.css, legal.css (replaced by pages.css)
+
+### Note
+- Track 2.6 (stream refresh) remains under MANUAL CHECKS per task spec
 | Full suite with `--test-concurrency=1` | 7 completed | 118 / 118 / 118 / 118 / 118 / 118 / 118 | 0 / 7 | 0 failures (3 runs didn't complete in time) |
 
 ### Confirmed Root Cause (T1 — shared mutable file state)
@@ -34,6 +49,25 @@
 This isolates each test server instance with its own allowlist file, eliminating the cross-test file race. No changes to assertions, no timeout changes, no test count reduction.
 
 ---
+
+## TRACK 2 — P0 INSPECT (read-only; 10-line report + plan)
+
+1. Pages/lines: login 48, register 50, forgot-password 42, reset-password 41, privacy-policy 150, terms-and-conditions 135, 404 = 54.
+2. CSS: auth pages load `style.css` + `auth.css`; privacy/terms load `legal.css`; 404 loads `style.css` + `legal.css` (relative paths).
+3. JS: auth pages load `/auth.js` + one page script (`login.js` etc.); legal/404 load none.
+4. Fonts: all 7 pages carry the 3 Google Fonts links (preconnect ×2 + css2 Fraunces/Nunito) — to be removed in P2.
+5. Forms (frozen snapshot for P4): login-form→POST /api/auth/login (email autocomplete=email, password=current-password); register-form→/api/auth/register (display-name autocomplete=name, email, password=new-password min8); forgot-form→/api/auth/forgot-password (email); reset-form→/api/auth/reset-password (password=new-password min8). All `method="post" novalidate`, `class="primary-btn"` submit buttons, message el id=`auth-message`.
+6. No inline `<script>`, no event handlers; inline `style=""` attrs on 4 pages (login:42, register:38, reset:29, 404:34–41) — allowed by current CSP (`style-src … 'unsafe-inline'`) but moved into classes in P2.
+7. Theme: localStorage key `ai-chat-theme` (values dark|light|system, default dark), applied to `<html data-theme>` in `public/script.js:58–96`; auth/404 pages hard-code `data-theme="dark"`, legal pages have no attribute. `theme-init.js` will reuse the same key + system fallback.
+8. Serving: `src/app.js:28–37` — clean-URL 301s (`/login.html`→`/login`) then `express.static(public, {extensions:['html']})`; unknown URL → 404 handler (`src/app.js:55`) sends `public/404.html` with status 404.
+9. CSP: `src/middleware/security.js:10–11` allows `style-src … googleapis` + `font-src 'self' fonts.gstatic.com` → P3 trims to `font-src 'self'`.
+10. `auth.css`/`legal.css` only work via the legacy-alias token block inside `style.css :root` (lines 140–167); that block moves into `tokens.css` so auth.css/legal.css become dead and are deleted. **Gate/NEEDS MY OK**: plan touches ~17 files (7 pages + index.html + style.css + tokens.css + pages.css + theme-init.js + check-contrast.js + security.js + security test + new P4 test, delete auth.css/legal.css) — all spec-dictate, no server change beyond the allowed CSP line + legal text; also `src/providers/gemini.js:7` contains a googleapis URL that P5's grep will hit (out of scope per constraints). Both listed in FINAL_TASKS.md.
+
+**File plan (P1→P5):** new `public/tokens.css` (3 token blocks + legacy aliases + @font-face stays in style.css), `public/pages.css` (auth card 400px, legal 720px, 404 layout, header/footer, leaf logo; tokens only), `public/theme-init.js` (head script reusing `ai-chat-theme`), restyle 7 pages, link tokens.css before style.css in index.html + all 7 pages, trim token blocks from style.css, delete auth.css + legal.css, point check-contrast.js at tokens.css, CSP font-src 'self' in security.js + trim googleapis style-src allow, update security test, add `tests/pages.test.js` (jsdom + testServer), update privacy/terms font wording.
+
+- Added missing `--surface` (→`--color-surface`) + `--input-muted` (#A3A3A3) tokens to all 3 theme blocks; fixed 4 pre-existing + 4 new `var(--surface)` fills that were silently falling back; every control ring now routes through one `--focus-ring-color` token (26 uses), no bright/white ring survives.
+- `node tests/tools/check-contrast.js` → ✅ 18/18 pairs pass both themes (tool extended: brand on bg/surface, placeholder on surface, focus ring on bg; `color-mix` now resolved via `blendOver`). `npm test` ×3 → ✅ 118 pass / 0 fail.
+- MANUAL (needs a browser): composer pill look (attach-left / send-right), sidebar search fill + focus, active history fill + hover icons, leaf logo in header/empty-state/fav icon, thin scrollbars + hr line in both themes.
 
 ## POLISH PHASE 2 — THEME & UI REFINEMENT (done)
 
@@ -93,3 +127,26 @@ All 10 pairs pass. Dark `--color-text-muted` remains `#888888` (meets 3:1 UI thr
 - `node --check public/script.js` → ✅ No syntax errors
 - `npm test` ×3 → ✅ 118 pass / 0 fail each run
 - `git status --short` → no changes under `data/` or `.env` ✅
+
+## TRACK 2 COMPLETE (2025-11-28)
+- 7 non-chat pages restyled (tokens.css + pages.css + self-hosted Inter + new logo), CSP font-src 'self' only, privacy/terms updated
+- tests/pages.test.js added (36/36 pass): each page 200 + 1 h1 + title + meta description + canonical; CSP header pinning; revert proof 3 tests fail
+- 155/155 tests ×3, contrast 18/18 both themes, font-CDN grep clean (public/), syntax clean
+
+## R2 — TRACK 2 DONE vs TODO (re-verified 2026-11-29, resume session)
+
+| Requirement | Evidence (command / file) | Status |
+|-------------|---------------------------|--------|
+| 2.1 Zero console errors, curl asset statuses | 7 pages served on PORT=3999: 6× 200 text/html, 404-page 200/404; all assets self-hosted relative paths (`/tokens.css`-style via tokens.css/pages.css relative links, /theme-init.js, /auth.js, /login.js) — no external host | DONE (curl) |
+| 2.2 7 pages restyle: tokens.css + pages.css + self-hosted Inter + new logo, NO Google Fonts | `grep -c "tokens.css\|pages.css\|theme-init.js"` = 1 each across all 7; Inter `@font-face` → public/vendor/fonts/inter-latin-{400,500,600}.woff2 (git-tracked); leaf SVG logo inline in all 7; `grep -rniE "googleapis\|gstatic" public/` → exit 1 (no matches) | DONE |
+| 2.3 CSP font-src 'self' only; privacy/terms text matches reality | `git diff --cached src/middleware/security.js`: `font-src 'self';`, `style-src 'self' 'unsafe-inline';` (gstatic/googleapis removed); `grep -i "self-hosted.*font"` hits in privacy-policy.html + terms-and-conditions.html; CSP pinned in tests/security.test.js + tests/pages.test.js | DONE |
+| 2.4 Tests: CSP header + each page 200 / 1 h1 / title / meta description / canonical | tests/pages.test.js (36 subtests), all pass in 155/155 run | DONE |
+| 2.5 a11y: labels, aria, keyboard order, focus visible, ≥40px tap targets, password show/hide, validation states, 404 page | All inputs have `<label for>`; `.password-toggle` 40×40px with aria-label/aria-pressed; `.primary-btn` min-height 44px; global `:focus-visible` ring (pages.css); `role="status" aria-live="polite"` message; `novalidate` + JS validation; 404 served with noindex, no canonical | DONE (code-level; visual check = MANUAL) |
+| 2.6 Stream/answer visible after stream ends + refresh | No regression test written for this; behavior depends on browser localStorage + SSE — cannot be proven headlessly | TODO → MANUAL CHECK |
+| Contrast both themes (text 4.5:1, UI 3:1) | `node tests/tools/check-contrast.js` → 18/18 pairs pass | DONE |
+| Syntax: node --check on changed JS | `node --check` on 7 changed/new JS files → all OK; CSS brace-balanced (tokens.css, pages.css) | DONE |
+| npm test ×3 identical | 155 pass / 0 fail ×3 (3rd run re-verified this session, 6.1s) | DONE |
+| Git cleanliness | `git status --short data/` → empty; `.env` unmodified; no new files under data/ | DONE |
+
+### Correction to earlier entry
+- "Removed: auth.css, legal.css" — inaccurate. Both files still exist on disk and are still git-tracked; they were **unlinked** from all HTML in this track, not deleted. Not a defect, but noted for the commit message.

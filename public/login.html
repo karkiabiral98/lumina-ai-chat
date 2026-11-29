@@ -1,48 +1,75 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in — Lumina AI</title>
   <meta name="description" content="Sign in to Lumina AI, your clean, private AI chat assistant.">
   <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://YOUR-DOMAIN.example/login">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="pages.css">
+  <script src="/theme-init.js"></script>
 </head>
-<body class="auth-body">
-  <main class="auth-card" role="main">
-    <a class="auth-brand" href="/">
-      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<body class="page-shell auth-page">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="page-header">
+    <a class="page-brand" href="/">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M16 2C10 9 8 14 7 20C6 25 9 29 13 29C17 29 21 24 22 17C23 12 20 7 16 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
         <path d="M16 12C13 15 12 18 12 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <span>Lumina</span>
     </a>
-    <h1>Welcome back</h1>
-    <p class="auth-sub">Sign in to pick up your conversations.</p>
-    <div id="auth-message" class="auth-error" hidden></div>
-    <form id="login-form" method="post" action="/api/auth/login" novalidate>
-      <div class="auth-field">
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" class="text-input" autocomplete="email" required maxlength="254">
+    <nav class="page-nav" aria-label="Site">
+      <a href="/privacy-policy">Privacy</a>
+      <a href="/terms-and-conditions">Terms</a>
+    </nav>
+  </header>
+  <main id="main" class="page-main" role="main">
+    <div class="page-card auth-card">
+      <div class="auth-header">
+        <a class="auth-brand" href="/">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M16 2C10 9 8 14 7 20C6 25 9 29 13 29C17 29 21 24 22 17C23 12 20 7 16 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M16 12C13 15 12 18 12 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Lumina</span>
+        </a>
+        <h1 class="auth-title">Welcome back</h1>
+        <p class="auth-sub">Sign in to pick up your conversations.</p>
       </div>
-      <div class="auth-field">
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" class="text-input" autocomplete="current-password" required maxlength="200">
-      </div>
-      <div class="auth-actions">
-        <button type="submit" class="primary-btn">Sign in</button>
-      </div>
-    </form>
-    <div class="auth-links">
-      <span class="auth-alt" style="margin:0">No account? <a href="/register">Create one</a></span>
-      <a href="/forgot-password">Forgot password?</a>
+      <div id="auth-message" class="auth-message" role="status" aria-live="polite" hidden></div>
+      <form id="login-form" method="post" action="/api/auth/login" novalidate>
+        <div class="auth-field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+        </div>
+        <div class="auth-field">
+          <label for="password">Password</label>
+          <div class="password-wrapper">
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="••••••••">
+            <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">
+              <svg class="icon-eye" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="primary-btn">Sign in</button>
+        </div>
+      </form>
+      <div class="auth-alt">No account? <a href="/register">Create one</a></div>
+      <div class="auth-alt"><a href="/forgot-password">Forgot password?</a></div>
     </div>
   </main>
+  <footer class="page-footer">
+    <span>© 2026 Lumina AI</span>
+    <a href="/privacy-policy">Privacy</a>
+    <a href="/terms-and-conditions">Terms</a>
+    <a href="mailto:[OPERATOR CONTACT EMAIL]">Contact</a>
+  </footer>
   <script src="/auth.js"></script>
   <script src="/login.js"></script>
 </body>

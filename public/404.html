@@ -1,54 +1,45 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Page not found — Lumina AI</title>
   <meta name="description" content="The page you're looking for doesn't exist.">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="canonical" href="https://YOUR-DOMAIN.example/404">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="legal.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="pages.css">
+  <script src="/theme-init.js"></script>
 </head>
-<body>
-  <header class="legal-header">
-    <a class="legal-brand" href="/">
-      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<body class="page-shell error-page">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="page-header">
+    <a class="page-brand" href="/">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M16 2C10 9 8 14 7 20C6 25 9 29 13 29C17 29 21 24 22 17C23 12 20 7 16 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
         <path d="M16 12C13 15 12 18 12 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
-      Lumina AI
+      <span>Lumina</span>
     </a>
-    <nav class="legal-topnav" aria-label="Site">
-      <a href="/">Home</a>
+    <nav class="page-nav" aria-label="Site">
       <a href="/privacy-policy">Privacy</a>
       <a href="/terms-and-conditions">Terms</a>
     </nav>
   </header>
-
-  <div class="legal-wrap">
-    <main class="legal-doc" style="max-width: 480px; margin: 0 auto; text-align: center;">
-      <h1>404</h1>
-      <p class="legal-updated">Page not found</p>
-      <p style="margin-top: 16px; color: var(--text-secondary);">Sorry, we couldn't find that page.</p>
-      <p style="margin-top: 24px;">
-        <a href="/" class="primary-btn" style="display: inline-block;">Go home</a>
-      </p>
-      <p style="margin-top: 16px; font-size: 0.85rem; color: var(--text-muted);">
-        Or visit <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms & Conditions</a>
-      </p>
-    </main>
-  </div>
-
-  <footer class="legal-footer">
+  <main id="main" class="page-main" role="main">
+    <div class="page-card error-card">
+      <p class="error-code" aria-hidden="true">404</p>
+      <h1 class="error-title">Page not found</h1>
+      <p class="error-desc">Sorry, we couldn't find that page.</p>
+      <a href="/" class="primary-btn">Go home</a>
+      <p class="error-alt">Or visit <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms &amp; Conditions</a></p>
+    </div>
+  </main>
+  <footer class="page-footer">
     <span>© 2026 Lumina AI</span>
     <a href="/">Home</a>
     <a href="/privacy-policy">Privacy Policy</a>
-    <a href="/terms-and-conditions">Terms & Conditions</a>
+    <a href="/terms-and-conditions">Terms &amp; Conditions</a>
     <a href="mailto:[OPERATOR CONTACT EMAIL]">Contact</a>
   </footer>
 </body>

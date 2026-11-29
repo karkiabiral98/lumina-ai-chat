@@ -2,7 +2,7 @@
 /**
  * WCAG 2.1 contrast ratio checker for Lumina tokens.
  * Usage: node tests/tools/check-contrast.js
- * Reads token values from public/style.css, computes ratios, prints table.
+ * Reads token values from public/tokens.css, computes ratios, prints table.
  * Exits non-zero if any required pair fails (body ≥ 4.5:1, UI/large ≥ 3:1).
  */
 
@@ -63,7 +63,7 @@ function extractThemeBlock(css, selector) {
 }
 
 function main() {
-  const cssPath = path.join(__dirname, '..', '..', 'public', 'style.css');
+  const cssPath = path.join(__dirname, '..', '..', 'public', 'tokens.css');
   const css = fs.readFileSync(cssPath, 'utf8');
 
   // :root (light)
@@ -82,6 +82,30 @@ function main() {
     return val;
   }
 
+  // Blend a foreground over a background (used for color-mix(..., transparent)).
+  // fgHex/bgHex are '#rrggbb'; alpha 0..1. Returns '#rrggbb'.
+  function blendOver(fgHex, bgHex, alpha) {
+    const f = hexToRgb(fgHex);
+    const b = hexToRgb(bgHex);
+    if (!f || !b) return null;
+    const out = f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)));
+    return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Resolve a token to a usable hex, expanding color-mix(in srgb, var(--x) P%, transparent)
+  // into the hex it effectively renders as when painted over bgHex.
+  function toEffectiveHex(tokenObj, name, bgHex) {
+    const raw = resolve(tokenObj, name);
+    if (!raw) return null;
+    const cm = raw.match(/^color-mix\(in srgb,\s*var\(--([\w-]+)\)\s*(\d+(?:\.\d+)?)%\s*,\s*transparent\)$/i);
+    if (cm) {
+      const baseHex = resolve(tokenObj, cm[1]);
+      const alpha = parseFloat(cm[2]) / 100;
+      return blendOver(baseHex, bgHex, alpha);
+    }
+    return hexToRgb(raw) ? raw : null;
+  }
+
   const pairs = [
     // [label, fgToken, bgToken, minRatio, theme]
     ['text on bg (body)', 'color-text', 'color-bg', 4.5, 'light'],
@@ -89,12 +113,20 @@ function main() {
     ['muted on bg', 'color-text-muted', 'color-bg', 3, 'light'],
     ['muted on sidebar', 'color-text-muted', 'color-sidebar', 3, 'light'],
     ['send icon on button', 'color-btn-text', 'color-btn-bg', 3, 'light'],
+    ['brand on bg', 'brand', 'color-bg', 3, 'light'],
+    ['brand on surface', 'brand', 'color-surface', 3, 'light'],
+    ['placeholder on surface', 'color-text-muted', 'color-surface', 3, 'light'],
+    ['focus ring on bg', 'focus-ring-color', 'color-bg', 3, 'light'],
 
     ['text on bg (body)', 'color-text', 'color-bg', 4.5, 'dark'],
     ['text on surface', 'color-text', 'color-surface', 4.5, 'dark'],
     ['muted on bg', 'color-text-muted', 'color-bg', 3, 'dark'],
     ['muted on sidebar', 'color-text-muted', 'color-sidebar', 3, 'dark'],
     ['send icon on button', 'color-btn-text', 'color-btn-bg', 3, 'dark'],
+    ['brand on bg', 'brand', 'color-bg', 3, 'dark'],
+    ['brand on surface', 'brand', 'color-surface', 3, 'dark'],
+    ['placeholder on surface', 'color-text-muted', 'color-surface', 3, 'dark'],
+    ['focus ring on bg', 'focus-ring-color', 'color-bg', 3, 'dark'],
   ];
 
   let anyFail = false;
@@ -104,8 +136,8 @@ function main() {
 
   for (const [label, fgTok, bgTok, minRatio, theme] of pairs) {
     const tokens = theme === 'light' ? lightTokens : darkTokens;
-    const fg = resolve(tokens, fgTok);
     const bg = resolve(tokens, bgTok);
+    const fg = toEffectiveHex(tokens, fgTok, bg);
     if (!fg || !bg) {
       console.log(`${theme.padEnd(10)} | ${label.padEnd(29)} | ${'MISSING'.padEnd(15)} | ${'MISSING'.padEnd(15)} | N/A    | ${minRatio.toFixed(1).padStart(4)} | ❌`);
       anyFail = true;
@@ -114,7 +146,8 @@ function main() {
     const ratio = contrastRatio(fg, bg);
     const pass = ratio !== null && ratio >= minRatio - 1e-9;
     if (!pass) anyFail = true;
-    console.log(`${theme.padEnd(10)} | ${label.padEnd(29)} | ${fg.padEnd(15)} | ${bg.padEnd(15)} | ${ratio ? ratio.toFixed(2).padStart(6) : 'N/A'.padStart(6)} | ${minRatio.toFixed(1).padStart(4)} | ${pass ? '✅' : '❌'}`);
+    const fgShown = fg === resolve(tokens, fgTok) ? fg : `${fg} (blended)`;
+    console.log(`${theme.padEnd(10)} | ${label.padEnd(29)} | ${fgShown.padEnd(15)} | ${bg.padEnd(15)} | ${ratio ? ratio.toFixed(2).padStart(6) : 'N/A'.padStart(6)} | ${minRatio.toFixed(1).padStart(4)} | ${pass ? '✅' : '❌'}`);
   }
 
   console.log('');

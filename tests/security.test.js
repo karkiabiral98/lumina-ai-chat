@@ -267,6 +267,18 @@ describe('P0 Security Fixes — Regression Suite', () => {
       assert.ok(csp.includes("default-src 'self'"), 'CSP default-src self');
       assert.ok(csp.includes("script-src 'self'"), 'CSP restricts script-src to self');
     });
+
+    it('CSP font-src allows only self — no Google Fonts / gstatic / googleapis', async () => {
+      const r = await request('GET', '/api/auth/me');
+      const csp = r.headers['content-security-policy'];
+      assert.ok(csp, 'CSP header present');
+      assert.ok(csp.includes("font-src 'self';"),
+        "font-src must be exactly 'self'");
+      assert.ok(!csp.includes('gstatic'), 'no gstatic anywhere in CSP');
+      assert.ok(!csp.includes('googleapis'), 'no googleapis anywhere in CSP');
+      assert.ok(!/style-src[^;]*https?:/.test(csp),
+        'style-src must not reference any external host');
+    });
   });
 
   // ── P0.8 Secrets not leaked in responses ───────────────────────────────

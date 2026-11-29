@@ -1,0 +1,303 @@
+/* ============================================================
+   Lumina design tokens — shared by every page (chat + others).
+   Load BEFORE style.css / pages.css. All shell visuals must use
+   these variables; nothing hard-coded elsewhere. Legacy token
+   names are aliased inside each block so older class files keep
+   rendering until the pages are restyled.
+   ============================================================ */
+
+/* Inter is self-hosted from /vendor/fonts (Fontsource, pinned).
+   CSP: script-src 'self', font-src 'self' — no external requests. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/vendor/fonts/inter-latin-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/vendor/fonts/inter-latin-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/vendor/fonts/inter-latin-600.woff2') format('woff2');
+}
+
+:root {
+  /* ── surfaces ── */
+  --color-bg: #FFFFFF;
+  --color-sidebar: #F7F7F8;
+  --color-surface: #F5F5F5;
+  --color-surface-alt: #F0F0F0;
+  --color-border: rgba(0, 0, 0, 0.06);
+  --color-hover: #EEEEEE;
+  --color-overlay: rgba(0, 0, 0, 0.5);
+  --border-subtle: #E5E5E5;
+  --border-strong: #D0D0D0;
+  --surface-hover: #ECECEC;
+  --surface-raised: #FFFFFF;
+  --surface: var(--color-surface);
+  --input-muted: #A3A3A3;
+
+  /* ── text ── */
+  --color-text: #1A1A1A;
+  --color-text-secondary: #4A4A4A;
+  --color-text-muted: #888888;
+
+  /* ── brand (leaf green) ── */
+  --brand: #047857;
+
+  /* ── single neutral accent (focus ring + active states) ── */
+  --color-accent: #1A1A1A;
+  --color-accent-hover: #4A4A4A;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: rgba(26, 26, 26, 0.06);
+
+  /* ── primary button (dark charcoal, white text) ── */
+  --color-btn-bg: #1A1A1A;
+  --color-btn-text: #FFFFFF;
+  --color-btn-hover: #333333;
+
+  /* ── message bubbles ── */
+  --color-user-bubble: #F0F0F0;
+  --color-user-bubble-text: #1A1A1A;
+  --color-bot-bubble: transparent;
+  --color-bot-bubble-text: #1A1A1A;
+  --color-bot-bubble-border: transparent;
+
+  /* ── danger / error (functional colour, not an accent) ── */
+  --color-danger: #B3261E;
+  --color-danger-bg: #FBEAE8;
+  --color-danger-text: #6E1A13;
+  --color-danger-border: #F0C8C2;
+
+  /* ── focus ring (shared token; light uses 80% so it meets 3:1 on white) ── */
+  --focus-ring-width: 2px;
+  --focus-ring-color: color-mix(in srgb, var(--brand) 80%, transparent);
+
+  /* ── shadows (minimal; borders are preferred) ── */
+  --shadow-soft: none;
+  --shadow-medium: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-layered: 0 8px 24px rgba(0, 0, 0, 0.10);
+  --shadow-up: 0 -8px 30px rgba(0, 0, 0, 0.15);
+
+  /* ── code blocks & tables ── */
+  --color-code-bg: #1E1E1E;
+  --color-code-text: #E8E6DF;
+  --color-code-border: var(--color-border);
+  --color-copy-btn-bg: rgba(255, 255, 255, 0.08);
+  --color-copy-btn-border: rgba(255, 255, 255, 0.14);
+  --color-copy-btn-hover: rgba(255, 255, 255, 0.18);
+  --color-copy-btn-text: var(--color-code-text);
+  --color-copy-btn-focus: var(--color-code-text);
+  --color-copy-btn-focus: var(--color-code-text);
+
+  /* ── radius scale ── */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* ── spacing scale (4px steps) ── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* ── type scale ── */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 15px;
+  --font-size-md: 17px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+
+  /* ── fonts ── */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, 'Liberation Mono', monospace;
+
+  /* ── motion (150–200ms) ── */
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
+
+  --header-height: 64px;
+  --max-width: 768px;
+
+  /* ── background texture (none: minimal philosophy, no noise) ── */
+  --bg-pattern: none;
+
+  /* ── legacy aliases: keep auth.css / legal.css / 404.html rendering
+        until Phase B. Point at new tokens, never hard-code. ── */
+  --bg-primary: var(--color-bg);
+  --bg-secondary: var(--color-sidebar);
+  --bg-tertiary: var(--color-border);
+  --surface-elevated: var(--color-surface);
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --accent-primary: var(--color-accent);
+  --accent-primary-hover: var(--color-accent-hover);
+  --accent-on-primary: var(--color-on-accent);
+  --accent-secondary: var(--color-accent-hover);
+  --accent-secondary-hover: var(--color-text-secondary);
+  --accent-on-secondary: var(--color-bg);
+  --bubble-user-bg: var(--color-user-bubble);
+  --bubble-user-text: var(--color-user-bubble-text);
+  --bubble-bot-bg: var(--color-bot-bubble);
+  --bubble-bot-text: var(--color-bot-bubble-text);
+  --bubble-bot-border: var(--color-bot-bubble-border);
+  --danger: var(--color-danger);
+  --danger-bg: var(--color-danger-bg);
+  --danger-text: var(--color-danger-text);
+  --error-bg: var(--color-danger-bg);
+  --error-text: var(--color-danger-text);
+  --error-border: var(--color-danger-border);
+  --radius-organic: var(--radius-lg);
+  --font-serif: var(--font-sans); /* Phase A is sans-only; Phase B may repoint */
+  --font-body: var(--font-sans);
+}
+
+[data-theme="dark"] {
+  /* ── surfaces ── */
+  --color-bg: #000000;
+  --color-sidebar: #0A0A0A;
+  --color-surface: #1A1A1A;
+  --color-surface-alt: #222222;
+  --color-border: rgba(255, 255, 255, 0.06);
+  --color-hover: #222222;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --border-subtle: #262626;
+  --border-strong: #3D3D3D;
+  --surface-hover: #232323;
+  --surface-raised: #212121;
+  --surface: var(--color-surface);
+  --input-muted: #A3A3A3;
+
+  /* ── text ── */
+  --color-text: #ECECEC;
+  --color-text-secondary: #B8B8BD;
+  --color-text-muted: #888888;
+
+  /* ── brand (leaf green) ── */
+  --brand: #6EE7B7;
+
+  /* ── single neutral accent ── */
+  --color-accent: #ECECEC;
+  --color-accent-hover: #B8B8BD;
+  --color-on-accent: #000000;
+  --color-accent-soft: rgba(236, 236, 236, 0.08);
+
+  /* ── primary button (light neutral, dark text) ── */
+  --color-btn-bg: #ECECEC;
+  --color-btn-text: #000000;
+  --color-btn-hover: #D5D5D8;
+
+  /* ── message bubbles ── */
+  --color-user-bubble: #1A1A1A;
+  --color-user-bubble-text: #ECECEC;
+  --color-bot-bubble: transparent;
+  --color-bot-bubble-text: #ECECEC;
+  --color-bot-bubble-border: transparent;
+
+  /* ── danger / error ── */
+  --color-danger: #F28B82;
+  --color-danger-bg: rgba(242, 139, 130, 0.1);
+  --color-danger-text: #F28B82;
+  --color-danger-border: rgba(242, 139, 130, 0.35);
+
+  /* ── shadows ── */
+  --shadow-soft: none;
+  --shadow-medium: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-layered: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-up: 0 -8px 30px rgba(0, 0, 0, 0.5);
+
+  /* ── code blocks & tables ── */
+  --color-code-bg: #1A1A1A;
+  --color-code-text: #D4D4D4;
+  --color-code-border: var(--color-border);
+  --color-copy-btn-bg: rgba(255, 255, 255, 0.1);
+  --color-copy-btn-border: rgba(255, 255, 255, 0.15);
+  --color-copy-btn-hover: rgba(255, 255, 255, 0.2);
+  --color-copy-btn-text: var(--color-code-text);
+  --color-copy-btn-focus: var(--color-code-text);
+
+  /* ── focus ring (shared: 2px, --brand at 60%) ── */
+  --focus-ring-color: color-mix(in srgb, var(--brand) 60%, transparent);
+}
+
+/* Apply dark tokens when the system prefers dark and the user has not
+   chosen light explicitly (covers first paint before JS sets data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #000000;
+    --color-sidebar: #0A0A0A;
+    --color-surface: #1A1A1A;
+    --color-surface-alt: #222222;
+    --color-border: rgba(255, 255, 255, 0.06);
+    --color-hover: #222222;
+    --color-overlay: rgba(0, 0, 0, 0.6);
+
+    --color-text: #ECECEC;
+    --color-text-secondary: #B8B8BD;
+    --color-text-muted: #888888;
+
+    /* ── brand (leaf green) ── */
+    --brand: #6EE7B7;
+
+    --border-subtle: #262626;
+    --border-strong: #3D3D3D;
+    --surface-hover: #232323;
+    --surface-raised: #212121;
+    --surface: var(--color-surface);
+    --input-muted: #A3A3A3;
+
+    --color-accent: #ECECEC;
+    --color-accent-hover: #B8B8BD;
+    --color-on-accent: #000000;
+    --color-accent-soft: rgba(236, 236, 236, 0.08);
+
+    --color-btn-bg: #ECECEC;
+    --color-btn-text: #000000;
+    --color-btn-hover: #D5D5D8;
+
+    --color-user-bubble: #1A1A1A;
+    --color-user-bubble-text: #ECECEC;
+    --color-bot-bubble: transparent;
+    --color-bot-bubble-text: #ECECEC;
+    --color-bot-bubble-border: transparent;
+
+    --color-danger: #F28B82;
+    --color-danger-bg: rgba(242, 139, 130, 0.1);
+    --color-danger-text: #F28B82;
+    --color-danger-border: rgba(242, 139, 130, 0.35);
+
+    --shadow-soft: none;
+    --shadow-medium: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-layered: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-up: 0 -8px 30px rgba(0, 0, 0, 0.5);
+
+    /* ── code blocks & tables ── */
+    --color-code-bg: #1A1A1A;
+    --color-code-text: #D4D4D4;
+    --color-code-border: var(--color-border);
+    --color-copy-btn-bg: rgba(255, 255, 255, 0.1);
+    --color-copy-btn-border: rgba(255, 255, 255, 0.15);
+    --color-copy-btn-hover: rgba(255, 255, 255, 0.2);
+    --color-copy-btn-text: var(--color-code-text);
+
+    /* ── focus ring (shared: 2px, --brand at 60%) ── */
+    --focus-ring-color: color-mix(in srgb, var(--brand) 60%, transparent);
+    --color-copy-btn-focus: var(--color-code-text);
+  }
+}
