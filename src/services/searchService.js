@@ -60,6 +60,7 @@ async function searchTavily(query, maxResults) {
       title: String(r.title || '').trim() || 'Untitled',
       url: String(r.url || '').trim(),
       snippet: String(r.content || '').trim().slice(0, 500),
+      date: String(r.published_date || r.publishedDate || r.date || '').trim().slice(0, 30),
     })).filter(r => r.url);
   } catch (err) {
     if (err && err.name === 'AbortError') throw new SearchError('The search service timed out. Please try again later.');
@@ -96,6 +97,7 @@ async function searchBrave(query, maxResults) {
       title: String(r.title || '').trim() || 'Untitled',
       url: String(r.url || '').trim(),
       snippet: String(r.description || '').trim().slice(0, 500),
+      date: String(r.page_age || r.published || r.date || '').trim().slice(0, 30),
     })).filter(r => r.url);
   } catch (err) {
     if (err && err.name === 'AbortError') throw new SearchError('The search service timed out. Please try again later.');
@@ -121,14 +123,19 @@ async function searchWeb(query) {
 // Build the grounded system prompt fragment fed to the model.
 function buildSearchContext(results) {
   if (!results.length) return '';
-  const lines = results.map(r => `[${r.index}] ${r.title}\n${r.url}\n${r.snippet}`);
+  const lines = results.map(r => {
+    const dateStr = r.date ? ` (date: ${r.date})` : '';
+    return `[${r.index}] ${r.title}${dateStr}\nURL: ${r.url}\n${r.snippet}`;
+  });
   return [
+    '--- LIVE WEB SEARCH RESULTS ---',
     'You have been given live web search results below. Use them to answer the question.',
-    'When you use a result, cite it inline with its number in square brackets, e.g. [1].',
-    'Only cite sources you actually used. If the results do not contain the answer, say so plainly.',
+    'When you use a result, cite it inline with its number in square brackets (e.g. [1]) or source titles.',
+    'Only cite sources you actually used.',
+    'If the results do not contain the answer, say "I could not find this in the search results" instead of guessing or inventing facts.',
     '',
-    'Search results:',
     lines.join('\n\n'),
+    '--- END SEARCH RESULTS ---',
   ].join('\n');
 }
 

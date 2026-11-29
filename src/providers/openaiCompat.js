@@ -83,6 +83,28 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
     }
   }
 
+  // Build the common request body with generation parameters
+  function buildRequestBody(messages, useModel, opts = {}) {
+    // temperature: use opts if a number was passed, else config default (0.3).
+    // Always clamp to [0, 1] so a bad config or a bad opts value never leaks
+    // through to the provider.
+    const rawTemp = typeof opts.temperature === 'number' ? opts.temperature : config.temperature;
+    const clampedTemp = Math.max(0, Math.min(1, rawTemp));
+
+    const body = {
+      model: useModel,
+      messages,
+      temperature: clampedTemp,
+    };
+    if (typeof config.maxTokens === 'number' && config.maxTokens > 0) {
+      body.max_tokens = config.maxTokens;
+    }
+    if (opts.stream === true) {
+      body.stream = true;
+    }
+    return body;
+  }
+
   return {
     name,
     model,
@@ -96,7 +118,7 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
       const useModel = opts.model || model;
       let response;
       try {
-        response = await post({ model: useModel, messages });
+        response = await post(buildRequestBody(messages, useModel, opts));
       } catch (err) {
         if (err && err.name === 'AbortError') throw providerUnavailableError();
         throw networkUnavailableError(name, err);
@@ -123,7 +145,7 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
       const useModel = useModelOpt || model;
       let response;
       try {
-        response = await post({ model: useModel, messages, stream: true }, signal);
+        response = await post(buildRequestBody(messages, useModel, { stream: true }), signal);
       } catch (err) {
         if (err && err.name === 'AbortError' && signal && signal.aborted) {
           return { reply: '', sentAny: false, aborted: true };

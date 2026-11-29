@@ -1,6 +1,7 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildChatContext, buildSystemPrompt, resolveProvider, getFallbackChain, tryProviderChain } = require('../src/services/chatService.js');
+const { buildSearchContext } = require('../src/services/searchService.js');
 const providers = require('../src/providers/index.js');
 
 // Mock provider for testing

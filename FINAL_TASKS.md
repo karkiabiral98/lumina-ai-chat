@@ -45,12 +45,12 @@
 - [x] 3p Final audit: write SECURITY.md (what protected, how, how to report); update SECURITY_AUDIT.md table: item|status|evidence|remaining risk; no "fully secure" claim
 
 ## Track 4 — Quality of answers (realistic 'intelligence')
-- [ ] 4.1 Confirm config/system-prompt.md rules + BS date injection work
-- [ ] 4.2 Add SEARCH setup guide to README (which key as SEARCH_API_KEY in .env, never value); make app use live web search when configured, source links under answers
-- [ ] 4.3 Lower temperature ~0.2-0.3 for factual questions if provider allows
-- [ ] 4.4 Model dropdown messages truthful (busy / not available / try Lumina Auto)
-- [ ] 4.5 Keep tests/tools/eval-nepal.js (8 cases); extend to run against real router manually, write answers to git-ignored file
-- [ ] 4.6 Report honestly which answers still unreliable
+- [x] 4.1 Confirm config/system-prompt.md rules + BS date injection work
+- [x] 4.2 Add SEARCH setup guide to README (which key as SEARCH_API_KEY in .env, never value); make app use live web search when configured, source links under answers
+- [x] 4.3 Lower temperature ~0.2-0.3 for factual questions if provider allows
+- [x] 4.4 Model dropdown messages truthful (busy / not available / try Lumina Auto)
+- [x] 4.5 Keep tests/tools/eval-nepal.js (8 cases); extend to run against real router manually, write answers to git-ignored file
+- [x] 4.6 Report honestly which answers still unreliable
 
 ---
 

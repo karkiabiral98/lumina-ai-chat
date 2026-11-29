@@ -43,6 +43,12 @@ module.exports = {
   searchApiKey: process.env.SEARCH_API_KEY || '',
   searchMaxResults: Math.max(1, Math.min(10, Number(process.env.SEARCH_MAX_RESULTS || 5))),
 
+  // Generation parameters (Track 4 A2)
+  // Temperature: default 0.3, clamp 0-1
+  temperature: Math.max(0, Math.min(1, Number(process.env.AI_TEMPERATURE || 0.3))),
+  // max_tokens: optional, undefined means provider default
+  maxTokens: process.env.AI_MAX_TOKENS ? Number(process.env.AI_MAX_TOKENS) : undefined,
+
   // Uploads (P6). Stored under data/uploads (gitignored), never executable.
   // Limits are per-file; the base64 upload route has its OWN body limit.
   uploadDir: process.env.UPLOAD_DIR || path.join(__dirname, '..', '..', 'data', 'uploads'),

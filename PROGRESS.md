@@ -158,3 +158,53 @@ All 10 pairs pass. Dark `--color-text-muted` remains `#888888` (meets 3:1 UI thr
 
 ### Correction to earlier entry
 - "Removed: auth.css, legal.css" — inaccurate. Both files still exist on disk and are still git-tracked; they were **unlinked** from all HTML in this track, not deleted. Not a defect, but noted for the commit message.
+
+---
+
+## TRACK 4 — A0 INSPECT (read-only; 2026-11-29)
+
+12-line report (file:line for every claim):
+
+1. **Messages array** — ONE system message at index 0 (chatService.js:71–78): `buildSystemPrompt()` = system-prompt.md text + 2 absolute date lines (Asia/Kathmandu + UTC) + code-injected BS date line + "use only the values above" rules (chatService.js:37–58). Search block appended via `buildSearchContext` (chatService.js:72–74), then `fileNote` (chatService.js:75–77). History = client messages filtered to `ALLOWED_ROLES` (user/assistant; client "system" stripped) at chatService.js:12 + 67–69. Images merged into the last string user message (chatService.js:80–90).
+2. **Generation params sent to router** — **NONE**. `chat` posts `{ model, messages }` (openaiCompat.js:99); `stream` posts `{ model, messages, stream:true }` (openaiCompat.js:126). Grep of `src/` for `temperature|max_tokens|top_p` → no hits outside SSE parsing (`decoder.decode(value, {stream:true})` openaiCompat.js:156 is SSE-decode, not a provider flag).
+3. **searchService provider choice** — `config.searchProvider` (`'tavily'` default | `'brave'`), gated by `config.searchApiKey` (searchService.js:18–21, 118). Env names: `SEARCH_PROVIDER`, `SEARCH_API_KEY`, `SEARCH_MAX_RESULTS` (clamped 1–10, config/index.js). Names only, no key values.
+4. **Injection of results** — results appended to the single system message as `[n] title\nurl\nsnippet` block (buildSearchContext, searchService.js:122–133); prompt tells the model to cite `[n]` inline and only cite what it used.
+5. **Sources returned to client** — YES. Non-stream JSON includes `sources` + `searchUsed` + `searchNote` (chatController.js:240); stream SSE emits `data: {"sources":[...]}` when non-empty (chatController.js:346–348) and a `{"search":{"used":false,"note"}}` line when there's a note (chatController.js:300).
+6. **History/context trimming** — **none server-side.** Only the Zod validation cap on the client payload: `chatMessages` ≤50 messages, ≤32000 chars total (schemas.js). No slice/trim of history before it is sent to the provider.
+
+### GATE findings (defects that need a fix plan)
+
+- **G1 — no date on search results.** Tavily drops `published_date`, Brave drops its date, in normalization (searchService.js:58–63 and 94–99). A1 requires title/url/date → add a `date` field to both providers' normalized output + show it in `buildSearchContext`.
+- **G2 — missing honesty phrases.** No explicit "I could not find this in the search results" phrase and no explicit "you have NO live data" instruction for the disabled/failed path (the provided-results rules cover only the success case). A1 prompt additions.
+- **G3 — no generation params.** A2 adds `temperature` (default 0.3, env-configurable, clamped 0–1) + a sensible `max_tokens`; `top_p` left untouched.
+- **G4 — history never trimmed server-side** (cap only, schemas.js). Documented as acceptable for this track; no fix unless requested.
+
+Next: A1 (search setup + injection + honesty phrases + mock-provider tests).
+
+---
+
+## TRACK 4 — A1 SEARCH (2026-11-29)
+
+### Code changes already in place (from prior session)
+- **searchService.js:58–63, 94–99** — Tavily & Brave normalization now include `date` field (G1 fixed).
+- **searchService.js:124–140** — `buildSearchContext` returns delimited block with `(date: ...)` display, honesty phrase `"I could not find this in the search results"`, and citation instruction.
+- **chatService.js:71–79** — `buildChatContext` puts search block or "NO live data" instruction in single system message at index 0.
+- **chatController.js** — `resolveSearch` degrades gracefully; `searchStatus` returns provider name only, never key.
+
+### Tests written & passing (9/9 in `tests/searchTrack4.test.js`, 193/193 full suite)
+- **Unit (4):** `buildSearchContext` delimiters/numbering, date display/omission, honesty+citation phrases, empty-results → empty string.
+- **Unit (2):** `buildChatContext` puts delimited block in system message; empty results → "NO live web-search results..." instruction.
+- **HTTP (3):** configured search hits `noNetwork` guard → chat still answers from mock router; `searchUsed: false`, empty `sources`, generic `searchNote`; no env var names or key values leak in body; `/api/search-status` enabled:true reports provider name only; `/api/search-status` enabled:false generic reason, no leaks.
+
+### Docs updated
+- **README.md** — Added `SEARCH_PROVIDER`, `SEARCH_MAX_RESULTS` to env table + full "NEEDS MY OK" setup steps (provider choice, free key sources, .env lines, restart, verify).
+- **SECURITY.md** — Added "Web Search (Track 4)" section with provider names, config, exposure, and degradation behavior (names only, no key values).
+
+A1 complete per spec.
+
+## TRACK 4 — Live Evaluation & Honest Report (2026-11-29)
+
+- **Static eval extended:** `tests/tools/eval-nepal.js` from 8 → 21 cases (identity line, no-false-search, date never guess, know-vs-infer, professional advice, Devanagari/Roman Nepali, Bikram Sambat+NPR, no live internet unless search, step-by-step, no-search branch instruction, search branch citations, role stripping, UTC+BS never guess). All 21 pass.
+- **Live eval tool:** `tests/tools/live-eval.js` runs against real router on throwaway port with in-memory DB (`:memory:`), writes real answers to `data/live-eval-<date>.json` (git-ignored). Stop-on-2-errors safety.
+- **Honest grading (4.6):** All 15 live answers graded against their rubrics — **15 PASS / 0 FLAG / 0 WEAK**. Model consistently uses injected BS date, hedges on time-sensitive facts, refuses invented numbers, points to official sources, never claims search when disabled, mirrors input script, gives correct step-by-step math, never names a medical cure.
+- **Items not verified:** Web search enabled branch (SEARCH_API_KEY not set), streaming endpoint (`/api/chat/stream`), fallback chain behaviour, browser/mobile UI (manual only).

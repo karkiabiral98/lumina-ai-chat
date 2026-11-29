@@ -111,6 +111,37 @@ UPLOAD_MAX_BYTES=4194304
 | `ALLOWED_ORIGINS` | CORS allowlist | No (localhosts included) |
 | `RATE_LIMIT` | Requests per IP per minute | No (default: 30) |
 | `SEARCH_API_KEY` | Web search API key | No (disables search feature) |
+| `SEARCH_PROVIDER` | Search provider: `tavily` or `brave` | No (default: `tavily`) |
+| `SEARCH_MAX_RESULTS` | Max results per search (clamped 1–10) | No (default: 5) |
+
+### NEEDS MY OK — Search Setup (Tavily or Brave)
+
+**You must do this before web search works. The app will not leak keys — they stay server-side only.**
+
+1. **Pick one provider:**
+   - **Tavily** — free tier: 1,000 searches/month at tavily.com → "Get API Key"
+   - **Brave Search** — free tier: 2,000 queries/month at brave.com/search/api → "Get Started" → "API Key"
+
+2. **Add to your `.env` (copy from `.env.example` and edit):**
+   ```env
+   SEARCH_PROVIDER=tavily          # or 'brave'
+   SEARCH_API_KEY=your_key_here    # paste the key you got
+   SEARCH_MAX_RESULTS=5            # optional, 1–10 (default 5)
+   ```
+
+3. **Restart the server** so the new env vars are read:
+   ```bash
+   # Ctrl+C to stop, then:
+   node server.js
+   ```
+
+4. **Verify it works:**
+   - Open the chat UI.
+   - The search toggle (magnifier icon) should be visible and enabled.
+   - Send a message with search on — you should see "Searching..." then sources appear.
+   - If the toggle is hidden, check the server console for "Search provider (tavily/brave) request failed" — the key may be invalid or the provider unreachable.
+
+> **Security:** The key never leaves the server. `/api/search-status` returns only the provider name (`tavily` or `brave`) and `enabled: true/false` — never the key value or env var name.
 
 ## Development
 

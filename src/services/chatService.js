@@ -71,6 +71,11 @@ function buildChatContext(messages, { searchResults = [], fileNote = '', images 
   const systemParts = [buildSystemPrompt()];
   if (searchResults && searchResults.length) {
     systemParts.push(buildSearchContext(searchResults));
+  } else {
+    systemParts.push(
+      'You have NO live web-search results or live data available in this conversation. '
+      + 'Do not claim to have looked anything up online, and do not state current or time-sensitive facts as known unless they are provided in this conversation.'
+    );
   }
   if (fileNote) {
     systemParts.push(fileNote);

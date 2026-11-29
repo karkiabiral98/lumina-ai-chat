@@ -112,6 +112,13 @@ issue or message is fine.
   files are git-ignored; a scan of the whole git history found no
   committed secret values.
 
+## Web Search (Track 4)
+
+- **Providers:** `tavily` (POST https://api.tavily.com/search, key in body) or `brave` (GET https://api.search.brave.com/res/v1/web/search, header `X-Subscription-Token`).
+- **Config:** `SEARCH_PROVIDER`, `SEARCH_API_KEY`, `SEARCH_MAX_RESULTS` (1–10). Keys are read from `.env` at startup; never logged, never sent to the browser.
+- **Exposure:** `/api/search-status` returns only `{ enabled: true, provider: "tavily|brave" }` or `{ enabled: false, reason: "..." }` — **never** the key value or env var name.
+- **Degradation:** If the search host is unreachable or the key is invalid, chat still answers (from the AI router) with a generic note: "The search service is unavailable right now. Please try again later." No secrets or internal details leak.
+
 ## Known differences from the task spec (documented, accepted)
 
 These are places where the implementation deliberately differs from the
