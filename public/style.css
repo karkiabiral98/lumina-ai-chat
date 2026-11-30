@@ -201,6 +201,7 @@ body {
   gap: 8px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -209,12 +210,13 @@ body {
   line-height: 1.45;
   cursor: pointer;
   text-align: left;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 .conversation-item:hover { background: var(--surface-hover); color: var(--text-primary); }
 .conversation-item.active {
-  background: var(--surface);
+  background: var(--surface-hover);
   color: var(--text-primary);
+  outline: none;
 }
 .conversation-item:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 
@@ -540,6 +542,7 @@ body {
   text-align: left;
   padding: 14px 16px;
   border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   background: var(--surface);
   color: var(--text-primary);
   font-family: inherit;
@@ -547,9 +550,9 @@ body {
   font-weight: 500;
   line-height: 1.5;
   cursor: pointer;
-  transition: background var(--transition-fast), transform var(--transition-fast);
+  transition: background var(--transition-fast), transform var(--transition-fast), border-color var(--transition-fast);
 }
-.example-prompt:hover { background: var(--surface-hover); transform: translateY(-2px); }
+.example-prompt:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-2px); }
 .example-prompt:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 
 /* Message rows: bubble + meta line */
