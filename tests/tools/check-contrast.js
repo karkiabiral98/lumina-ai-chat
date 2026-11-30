@@ -118,6 +118,14 @@ function main() {
     ['placeholder on surface', 'color-text-muted', 'color-surface', 3, 'light'],
     ['focus ring on bg', 'focus-ring-color', 'color-bg', 3, 'light'],
 
+    // B6 syntax highlight tokens (code blocks now paint var(--surface))
+    ['code keyword (light)', 'code-keyword', 'color-surface', 4.5, 'light'],
+    ['code string (light)', 'code-string', 'color-surface', 4.5, 'light'],
+    ['code number (light)', 'code-number', 'color-surface', 4.5, 'light'],
+    ['code comment (light)', 'code-comment', 'color-surface', 4.5, 'light'],
+    ['code fn (light)', 'code-fn', 'color-surface', 4.5, 'light'],
+    ['code title (light)', 'code-title', 'color-surface', 4.5, 'light'],
+
     ['text on bg (body)', 'color-text', 'color-bg', 4.5, 'dark'],
     ['text on surface', 'color-text', 'color-surface', 4.5, 'dark'],
     ['muted on bg', 'color-text-muted', 'color-bg', 3, 'dark'],
@@ -127,6 +135,14 @@ function main() {
     ['brand on surface', 'brand', 'color-surface', 3, 'dark'],
     ['placeholder on surface', 'color-text-muted', 'color-surface', 3, 'dark'],
     ['focus ring on bg', 'focus-ring-color', 'color-bg', 3, 'dark'],
+
+    // B6 syntax highlight tokens (code blocks now paint var(--surface); dark surface == #1A1A1A)
+    ['code keyword (dark)', 'code-keyword', 'color-surface', 4.5, 'dark'],
+    ['code string (dark)', 'code-string', 'color-surface', 4.5, 'dark'],
+    ['code number (dark)', 'code-number', 'color-surface', 4.5, 'dark'],
+    ['code comment (dark)', 'code-comment', 'color-surface', 4.5, 'dark'],
+    ['code fn (dark)', 'code-fn', 'color-surface', 4.5, 'dark'],
+    ['code title (dark)', 'code-title', 'color-surface', 4.5, 'dark'],
   ];
 
   let anyFail = false;

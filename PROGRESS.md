@@ -207,4 +207,15 @@ A1 complete per spec.
 - **Static eval extended:** `tests/tools/eval-nepal.js` from 8 → 21 cases (identity line, no-false-search, date never guess, know-vs-infer, professional advice, Devanagari/Roman Nepali, Bikram Sambat+NPR, no live internet unless search, step-by-step, no-search branch instruction, search branch citations, role stripping, UTC+BS never guess). All 21 pass.
 - **Live eval tool:** `tests/tools/live-eval.js` runs against real router on throwaway port with in-memory DB (`:memory:`), writes real answers to `data/live-eval-<date>.json` (git-ignored). Stop-on-2-errors safety.
 - **Honest grading (4.6):** All 15 live answers graded against their rubrics — **15 PASS / 0 FLAG / 0 WEAK**. Model consistently uses injected BS date, hedges on time-sensitive facts, refuses invented numbers, points to official sources, never claims search when disabled, mirrors input script, gives correct step-by-step math, never names a medical cure.
+
+## UI mismatch fixes — 10 items, tokens-only (2026-11-30)
+
+- **Fixed items 1–10** in `public/tokens.css` + `public/style.css` (new tokens `--radius-control: 12px`, `--chat-col: 768px`, `--sidebar-inset: 24px`; user bubble → `var(--surface)` + 1px `var(--border-subtle)` both themes; shared control style for model dropdown / new-chat buttons / search; sidebar inset unification; border-right on sidebar; quiet "Thinking" label styling). Item 7 needed **0 JS lines** — the `if (msg.role === 'assistant' && msg.reasoning)` guard already existed at script.js:782; aria-labels on message action buttons already existed at script.js:702.
+- **Evidence:** `npm test` → **198 pass / 0 fail** (added `tests/messageRendering.test.js`, 3 jsdom tests for the reasoning toggle; count went up, never down). `node tests/tools/check-contrast.js` → **18/18 pairs pass** both themes (light text/bg 14.66, dark text/bg 17.78, etc.). `git diff --stat` → only `public/style.css` + `public/tokens.css` changed; no JS/routes/HTML touched.
+- **Still open:** items awaiting user's MANUAL CHECKS (real browser, dark + light, desktop + 390px; left-edge pixel proof via DevTools snippet in final report). Three NEEDS MY OK options left untouched: duplicated "Lumina" wordmark in header, Privacy/Terms duplicated in sidebar + footer, two footer rows under the composer.
 - **Items not verified:** Web search enabled branch (SEARCH_API_KEY not set), streaming endpoint (`/api/chat/stream`), fallback chain behaviour, browser/mobile UI (manual only).
+
+## POLISH PHASE 3 — Chat Answer Typography & Alignment (2026-11-30)
+- B1–B10 typography spec complete; A1–A3 alignment fixes; 30/30 contrast pairs pass; 200 tests x3; git diff scope clean (4 files).
+- NEEDS MY OK: B6 ~33-line header row (vs ~25 budget), B10 zebra striping skipped, 3 prior-track items untouched.
+- MANUAL CHECKS: dark+light themes, desktop+390px, sample prompt with heading/list/table/code+header, left-edge pixel proof, reasoning toggle, copy button.

@@ -586,23 +586,32 @@ function enhanceCodeBlocks(container) {
     if (code && window.hljs) {
       try { hljs.highlightElement(code); } catch { /* unsupported language */ }
     }
-    if (!pre.querySelector('.copy-code-btn')) {
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.className = 'copy-code-btn';
-      copy.textContent = 'Copy';
-      copy.addEventListener('click', async () => {
-        const raw = code ? code.innerText : pre.innerText;
-        try {
-          await navigator.clipboard.writeText(raw);
-          copy.textContent = 'Copied!';
-        } catch {
-          copy.textContent = 'Failed';
-        }
-        setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-      });
-      pre.appendChild(copy);
-    }
+    if (pre.querySelector('.code-header')) return;
+    const header = document.createElement('div');
+    header.className = 'code-header';
+    const lang = document.createElement('span');
+    lang.className = 'code-lang';
+    const langMatch = code ? code.className.match(/language-([a-z0-9]+)/i) : null;
+    lang.textContent = langMatch ? langMatch[1] : 'code';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'copy-code-btn';
+    copy.setAttribute('aria-label', 'Copy code');
+    copy.textContent = 'Copy';
+    copy.addEventListener('click', async () => {
+      const raw = code ? code.innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(raw);
+        copy.textContent = 'Copied';
+      } catch {
+        copy.textContent = 'Failed';
+      }
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+    });
+    header.appendChild(lang);
+    header.appendChild(copy);
+    pre.insertAdjacentElement('beforebegin', header);
+    pre.classList.add('has-header');
   });
 }
 
@@ -779,7 +788,7 @@ function buildMessageRow(msg, { isLastAssistant = false } = {}) {
   row.className = 'message-row ' + (msg.role === 'user' ? 'user' : 'bot');
 
   // Reasoning block (assistant only, when present)
-  if (msg.role === 'assistant' && msg.reasoning) {
+  if (msg.role === 'assistant' && String(msg.reasoning || '').trim()) {
     const details = document.createElement('details');
     details.className = 'reasoning-block';
     const summary = document.createElement('summary');
