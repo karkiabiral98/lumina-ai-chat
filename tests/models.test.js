@@ -33,17 +33,26 @@ describe('GET /api/models', () => {
     assert.strictEqual(firstModel.enabled, true);
   });
 
-  it('filtering: only allowlisted router models appear (with labels from the allowlist)', async () => {
+  it('returns catalog models plus allowlisted router models (catalog + extra router entries)', async () => {
     const response = await request('GET', baseUrl, '/api/models');
     assert.strictEqual(response.status, 200);
 
     const models = response.body.models;
     const ids = models.map(m => m.id);
-    // In the test environment the live router fetch fails, so the fallback
-    // mock list is used — exactly the five allowlisted ids.
-    assert.deepStrictEqual(ids, ['auto', 'gpt-oss-120b', 'gemini-flash', 'llama-3.3-70b', 'mistral-small-3.2-24b', 'glm-4.5-flash']);
+    // D2: uses provider catalog (not live router fetch). Catalog has 6 entries
+    // (auto + 5 static), allowlist adds 5 router-specific ids, none overlap
+    // except auto which is already at index 0. Total = 6 catalog + 5 router = 11.
+    assert.ok(ids[0] === 'auto', 'Lumina Auto must be first');
+    assert.ok(ids.includes('openai/gpt-oss-120b'), 'catalog groq model present');
+    assert.ok(ids.includes('openrouter/free'), 'catalog openrouter model present');
+    assert.ok(ids.includes('gemini-2.0-flash'), 'catalog gemini model present');
+    assert.ok(ids.includes('gpt-oss-120b'), 'allowlisted router model present');
+    assert.ok(ids.includes('gemini-flash'), 'allowlisted router model present');
+    assert.ok(ids.includes('llama-3.3-70b'), 'allowlisted router model present');
+    assert.ok(ids.includes('mistral-small-3.2-24b'), 'allowlisted router model present');
+    assert.ok(ids.includes('glm-4.5-flash'), 'allowlisted router model present');
     const byId = new Map(models.map(m => [m.id, m]));
-    assert.strictEqual(byId.get('gpt-oss-120b').label, 'GPT-OSS-120B');
+    assert.strictEqual(byId.get('openai/gpt-oss-120b').label, 'GPT-OSS 120B (Groq)');
     assert.strictEqual(byId.get('auto').enabled, true);
   });
 
@@ -99,25 +108,33 @@ describe('GET /api/models', () => {
     assert.ok(error.includes('Model not allowed'), 'Expected error message about model not allowed');
   });
 
-  it('should return only Lumina Auto when allowlist file is missing', async () => {
+  it('should return catalog models even when allowlist file is missing', async () => {
     // Use the test server's isolated temp allowlist (ALLOWLIST_PATH env var)
     const allowlistPath = process.env.ALLOWLIST_PATH;
     assert.ok(allowlistPath, 'ALLOWLIST_PATH must be set by testServer');
+    // Check if backup already exists (from a prior interrupted test)
+    const backupPath = allowlistPath + '.backup';
+    if (fs.existsSync(backupPath)) {
+      fs.renameSync(backupPath, allowlistPath);
+    }
     const backup = fs.readFileSync(allowlistPath, 'utf8');
-    fs.renameSync(allowlistPath, allowlistPath + '.backup');
+    fs.renameSync(allowlistPath, backupPath);
 
     try {
       const response = await request('GET', baseUrl, '/api/models');
-      fs.renameSync(allowlistPath + '.backup', allowlistPath);
 
       assert.strictEqual(response.status, 200);
       const data = response.body; // Already parsed by request helper
-      assert.strictEqual(data.models.length, 1, 'Should return only one model');
-      assert.strictEqual(data.models[0].id, 'auto', 'Should return only Lumina Auto');
+      // D2: With provider catalog, we get Lumina Auto + static catalog models
+      // even without allowlist. At minimum auto and one catalog entry should appear.
+      assert.ok(data.models.length >= 2, 'Should return at least auto + one catalog model');
+      assert.strictEqual(data.models[0].id, 'auto', 'First model should be Lumina Auto');
       assert.strictEqual(data.models[0].label, 'Lumina Auto');
-    } catch (e) {
-      fs.renameSync(allowlistPath + '.backup', allowlistPath);
-      throw e;
+    } finally {
+      // Always restore: rename backup back only if it still exists
+      if (fs.existsSync(backupPath)) {
+        try { fs.renameSync(backupPath, allowlistPath); } catch (_) {}
+      }
     }
   });
 });

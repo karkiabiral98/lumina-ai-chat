@@ -6,7 +6,10 @@ const { isSearchConfigured, searchDisabledReason, searchWeb } = require('../serv
 const attachments = require('../db/attachments.js');
 const uploadService = require('../services/uploadService.js');
 const asyncHandler = require('../utils/asyncHandler.js');
-const config = require('../config/index.js');
+// Dynamic require keeps the latest parsed env values — required because some
+// test suites mutate process.env and reload the config module cache; static
+// module-level requires would see only the first load's snapshot.
+const cfg = () => require('../config');
 const path = require('path');
 const fs = require('fs');
 
@@ -107,25 +110,20 @@ function allowedModelIdSet() {
 }
 
 // GET /api/models — ids, labels, availability. Never exposes keys.
-// For the "auto" (router) model, enriches the catalog with live models from the router.
+// Uses the provider catalog (listModels) instead of live router fetches.
 // Returns { models: [{ id, label, enabled }] } for frontend compatibility.
 const models = asyncHandler(async (req, res) => {
-  const allowlist = loadModelAllowlist().filter(a => !isModelBlocked(a.id, a.display_name));
-  const byId = new Map(allowlist.map(a => [a.id, a]));
+  const catalog = await listModels();
 
-  // Only allowlisted ids that also exist in the live router list are shown;
-  // missing router entries are skipped.
-  const routerModels = await fetchRouterModels();
-  const filteredModels = routerModels.filter(model => byId.has(model.id) && !isModelBlocked(model.id, model.name));
-
-  // Prepend Lumina Auto
+  // Prepend Lumina Auto as the first model; its enabled status comes from the catalog.
+  const autoInCatalog = catalog.find(m => m.id === 'auto');
   const result = {
     models: [
-      { id: 'auto', label: 'Lumina Auto', enabled: true },
-      ...filteredModels.map(model => ({
+      { id: 'auto', label: 'Lumina Auto', enabled: autoInCatalog ? autoInCatalog.enabled : true },
+      ...catalog.filter(m => m.id !== 'auto').map(model => ({
         id: model.id,
-        label: byId.get(model.id).display_name || model.name || model.id,
-        enabled: true
+        label: model.label || model.id,
+        enabled: model.enabled
       }))
     ]
   };
@@ -136,7 +134,7 @@ const models = asyncHandler(async (req, res) => {
 // GET /api/search-status — whether the web-search toggle is usable. Never exposes the key.
 const searchStatus = asyncHandler(async (req, res) => {
   if (isSearchConfigured()) {
-    res.json({ enabled: true, provider: config.searchProvider });
+    res.json({ enabled: true, provider: cfg().searchProvider });
     return;
   }
   res.json({ enabled: false, reason: searchDisabledReason() });
@@ -199,6 +197,20 @@ const chat = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
 
+  // Check daily quota before any AI work. Fails closed so the bucket never overflows.
+  const c = cfg();
+  if (req.user && c.dailyMessageLimit !== Infinity && c.dailyMessageLimit < Number.MAX_SAFE_INTEGER) {
+    const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+    const usedToday = require('../db/users').usageForUserSince(req.user.id, sinceMs);
+    if (usedToday >= c.dailyMessageLimit) {
+      // Seconds until next UTC midnight so the browser knows when to retry.
+      const now = new Date();
+      const nextUtcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      const retryAfter = Math.max(0, Math.ceil((nextUtcMidnight - now) / 1000));
+      return res.status(429).setHeader('Retry-After', String(retryAfter)).json({ error: 'Daily message limit reached. Please try again tomorrow.' });
+    }
+  }
+
   // Normalize model: missing, empty, or "default" -> "auto" (Lumina Auto)
   const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;
 
@@ -255,6 +267,20 @@ const chat = asyncHandler(async (req, res) => {
 const stream = asyncHandler(async (req, res) => {
   const { data, error } = parse(chatBody, req.body || {});
   if (error) return res.status(400).json({ error });
+
+  // Check daily quota before any AI work. Fails closed so the bucket never overflows.
+  const c = cfg();
+  if (req.user && c.dailyMessageLimit !== Infinity && c.dailyMessageLimit < Number.MAX_SAFE_INTEGER) {
+    const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+    const usedToday = require('../db/users').usageForUserSince(req.user.id, sinceMs);
+    if (usedToday >= c.dailyMessageLimit) {
+      // Seconds until next UTC midnight so the browser knows when to retry.
+      const now = new Date();
+      const nextUtcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      const retryAfter = Math.max(0, Math.ceil((nextUtcMidnight - now) / 1000));
+      return res.status(429).setHeader('Retry-After', String(retryAfter)).json({ error: 'Daily message limit reached. Please try again tomorrow.' });
+    }
+  }
 
   // Normalize model: missing, empty, or "default" -> "auto" (Lumina Auto)
   const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;

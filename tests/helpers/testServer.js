@@ -23,6 +23,9 @@ process.env.RATE_LIMIT = '100';
 process.env.UPLOAD_DIR = testTmpDir;
 process.env.UPLOAD_MAX_BYTES = '1048576';
 process.env.ALLOWLIST_PATH = allowlistDest;
+// D3 limits (can be overridden by individual tests after startServer call)
+if (!process.env.MAX_USERS) process.env.MAX_USERS = 'Infinity';
+if (!process.env.DAILY_MESSAGE_LIMIT) process.env.DAILY_MESSAGE_LIMIT = 'Infinity';
 
 // Start a tiny local mock router FIRST, so ROUTER_BASE_URL points at it
 // and the router provider (src/providers/router.js) picks it up on require.

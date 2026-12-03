@@ -318,6 +318,36 @@ describe('3c — Password reset token: random, hashed, single-use, expiring', ()
     assert.equal(r.status, 400);
     assert.equal(r.body.error, 'Invalid or expired reset link.');
   });
+
+  it('in production mode does NOT log reset link anywhere', async () => {
+    // Switch into production-like env for this test only.
+    const origNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    delete require.cache[require.resolve('../src/config')];
+
+    const email = 'prod-reset-' + Date.now() + '@example.com';
+    await register(email, 'ProdReset123!');
+
+    // Capture every console.log emitted during this block.
+    const realLog = console.log;
+    const logs = [];
+    console.log = (...args) => { logs.push(args.join(' ')); };
+    let forgot;
+    try {
+      forgot = await request('POST', baseUrl, '/api/auth/forgot-password', { email });
+    } finally {
+      console.log = realLog;
+    }
+    assert.equal(forgot.status, 200, 'forgot-password always returns 200');
+
+    // No log line may contain the reset URL — that would leak the token.
+    const leaked = logs.find(l => l.includes('/reset-password?token='));
+    assert.ok(!leaked, `production mode must not log reset links; found: ${String(leaked)}`);
+
+    // Restore original env so other tests are unaffected.
+    process.env.NODE_ENV = origNodeEnv;
+    delete require.cache[require.resolve('../src/config')];
+  });
 });
 
 describe('3o — Upload rules (magic bytes, size, allowlist, stored names)', () => {

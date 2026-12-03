@@ -4,7 +4,9 @@ const buckets = new Map();
 const WINDOW_MS = config.rateWindowMs;
 
 function rateLimiter(req, res, next) {
-  const key = req.ip || 'unknown';
+  // Use req.ip when trust proxy is configured, otherwise fall back to 'unknown'
+  // so the limiter key is consistent when behind a reverse proxy.
+  const key = config.trustProxy ? (req.ip || 'unknown') : 'unknown';
   const now = Date.now();
   const recent = (buckets.get(key) || []).filter(t => now - t < WINDOW_MS);
   if (recent.length >= config.rateLimit) {

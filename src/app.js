@@ -10,7 +10,14 @@ const authRoutes = require('./routes/auth');
 const attachmentRoutes = require('./routes/attachments');
 
 const app = express();
-if (config.isProd) app.set('trust proxy', 1);
+
+// Health check — exempt from rate limiter and other middleware.
+app.get('/healthz', (req, res) => res.json({ ok: true }));
+
+// Trust proxy from env, default 0 (off). Set TRUST_PROXY=1 in production
+// when behind a reverse proxy (e.g. Render, Render free tier).
+const trustProxy = Number(process.env.TRUST_PROXY || 0);
+if (trustProxy) app.set('trust proxy', trustProxy);
 
 app.use(httpsRedirect);
 app.use(securityHeaders);

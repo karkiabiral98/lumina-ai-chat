@@ -3,7 +3,10 @@
 // or provider internals. Raw errors go to the server log only.
 const argon2 = require('argon2');
 const crypto = require('crypto');
-const config = require('../config');
+// Dynamic require keeps the latest parsed env values — required because some
+// test suites mutate process.env and reload the config module cache; static
+// module-level requires would see only the first load's snapshot.
+const cfg = () => require('../config');
 const { parse, registerBody, loginBody, changePasswordBody, deleteAccountBody,
         forgotBody, resetPasswordBody, updateMeBody } = require('../validation/schemas');
 const {
@@ -44,7 +47,7 @@ function cookieOptions(expiresAt) {
     `Expires=${new Date(expiresAt).toUTCString()}`,
     `Max-Age=${Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))}`,
   ];
-  if (config.isProd) parts.push('Secure');
+  if (cfg().isProd) parts.push('Secure');
   return parts.join('; ');
 }
 
@@ -57,7 +60,7 @@ function clearCookieOptions() {
     'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
     'Max-Age=0',
   ];
-  if (config.isProd) parts.push('Secure');
+  if (cfg().isProd) parts.push('Secure');
   return parts.join('; ');
 }
 
@@ -69,6 +72,14 @@ const register = asyncHandler(async (req, res) => {
 
   if (findByEmail(data.email)) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  // Cap new registrations when the configured user limit is reached.
+  const c = cfg();
+  if (c.maxUsers !== Infinity && c.maxUsers < Number.MAX_SAFE_INTEGER) {
+    const count = require('../db/users').countUsers();
+    if (count >= c.maxUsers) {
+      return res.status(403).json({ error: 'Sign-ups are closed' });
+    }
   }
   const passwordHash = await argon2.hash(data.password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   const displayName = (data.displayName && data.displayName.trim())
