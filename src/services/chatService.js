@@ -155,9 +155,21 @@ async function resolveProvider(modelId) {
   // Any router-based model ("auto" or an allowlisted router id): if the router
   // is not configured, say so clearly instead of silently falling back.
   if (entry.provider === 'router') {
-    if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
-      return { provider: null, model: null, routerOffline: true, entry };
+    const routerVarsSet = !!(process.env.ROUTER_API_KEY && process.env.ROUTER_BASE_URL);
+    if (routerVarsSet) {
+      if (!provider || (typeof provider.isConfigured === 'function' && !provider.isConfigured())) {
+        return { provider: null, model: null, routerOffline: true, entry };
+      }
+      return { provider, model, entry };
     }
+    // "auto" requested but no router configured: "auto" means "use the
+    // server's default provider", so resolve to that provider and its own
+    // configured model instead of failing the whole request.
+    const def = await providers.getProvider();
+    if (def && typeof def.isConfigured === 'function' && def.isConfigured()) {
+      return { provider: def, model: def.model, entry: null };
+    }
+    return { provider: null, model: null, routerOffline: true, entry };
   }
 
   return { provider, model, entry };
@@ -181,7 +193,13 @@ async function getFallbackChain(modelId) {
   if (requestedEntry.enabled) {
     const provider = await providers.getProviderById(requestedEntry.provider);
     if (provider) {
-      chain.push({ provider, model: requestedEntry.id, entry: requestedEntry, providerName: requestedEntry.provider });
+      // "auto" is a request, not a model name. In router mode the wire model
+      // really is "auto"; without a router, send the configured provider's
+      // own model so the request actually reaches a real model.
+      const useModel = (requestedEntry.id === 'auto' && requestedEntry.provider !== 'router')
+        ? provider.model
+        : requestedEntry.id;
+      chain.push({ provider, model: useModel, entry: requestedEntry, providerName: requestedEntry.provider });
     }
   }
 

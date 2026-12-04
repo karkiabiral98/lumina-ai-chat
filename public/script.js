@@ -662,9 +662,11 @@ async function loadModels() {
   }
   const restored = restoreModelChoice();
   const usable = modelCatalog.filter(m => m.enabled);
+  // If the saved/selected model is no longer in the list (or not usable),
+  // fall back to "auto" so the request always targets a known id.
   const initial = restored && usable.some(m => m.id === restored)
     ? restored
-    : (usable[0] ? usable[0].id : '');
+    : 'auto';
   selectedModel = initial;
   select.innerHTML = '';
   if (!modelCatalog.length) {

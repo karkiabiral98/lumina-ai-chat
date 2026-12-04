@@ -10,8 +10,6 @@ const asyncHandler = require('../utils/asyncHandler.js');
 // test suites mutate process.env and reload the config module cache; static
 // module-level requires would see only the first load's snapshot.
 const cfg = () => require('../config');
-const path = require('path');
-const fs = require('fs');
 
 function recordUsage(req, { providerName, model, usage, status }) {
   try {
@@ -83,30 +81,20 @@ async function fetchRouterModels() {
   }
 }
 
+// Build the set of allowed model IDs from the live provider catalog (single
+// source of truth with GET /api/models). The "auto" id is always permitted so
+// the UI can always fall back when a specific selection fails validation.
+async function buildAllowedModelIds() {
+  const catalog = await listModels();
+  return new Set(['auto', ...catalog.filter(m => !isModelBlocked(m.id, m.label)).map(m => m.id)]);
+}
+
 // Blocked model names/ids — never shown in the dropdown or accepted in chat,
 // even if someone adds them to the allowlist file.
 const MODEL_BLOCK_PATTERN = /claude|opus|sonnet|haiku|uncensored|unmoderated|guard|embed|rp|nymphaea|fusion/i;
 
-function loadModelAllowlist() {
-  const allowlistPath = process.env.ALLOWLIST_PATH || path.join(__dirname, '..', '..', 'config', 'models.allowlist.json');
-  try {
-    const raw = fs.readFileSync(allowlistPath, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(item => item && typeof item.id === 'string');
-  } catch {
-    // Missing or invalid allowlist file → no models besides Lumina Auto.
-    return [];
-  }
-}
-
 function isModelBlocked(id, displayName) {
   return MODEL_BLOCK_PATTERN.test(String(id || '')) || MODEL_BLOCK_PATTERN.test(String(displayName || ''));
-}
-
-// Allowlisted ids that survive the blocked-word filter (used to reject chat requests).
-function allowedModelIdSet() {
-  return new Set(loadModelAllowlist().filter(a => !isModelBlocked(a.id, a.display_name)).map(a => a.id));
 }
 
 // GET /api/models — ids, labels, availability. Never exposes keys.
@@ -215,7 +203,7 @@ const chat = asyncHandler(async (req, res) => {
   const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;
 
   const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(modelId);
-  const allowedIds = allowedModelIdSet();
+  const allowedIds = await buildAllowedModelIds();
 
   if (modelId !== 'auto' && !allowedIds.has(modelId)) {
     return res.status(400).json({ error: 'Model not allowed.' });
@@ -286,7 +274,7 @@ const stream = asyncHandler(async (req, res) => {
   const modelId = (!data.model || data.model === 'default') ? 'auto' : data.model;
 
   const { provider, model, unknownModel, entry, routerOffline } = await resolveProvider(modelId);
-  const allowedIds = allowedModelIdSet();
+  const allowedIds = await buildAllowedModelIds();
 
   if (modelId !== 'auto' && !allowedIds.has(modelId)) {
     return res.status(400).json({ error: 'Model not allowed.' });

@@ -56,6 +56,30 @@ describe('GET /api/models', () => {
     assert.strictEqual(byId.get('auto').enabled, true);
   });
 
+  it('router mode (ROUTER_BASE_URL + ROUTER_API_KEY set) returns the full 11-entry list, auto first', async () => {
+    // testServer sets ROUTER_API_KEY at require-time and startMockRouter sets
+    // ROUTER_BASE_URL on startServer(); this is the router-mode code path.
+    assert.ok(process.env.ROUTER_API_KEY, 'ROUTER_API_KEY must be set in router mode');
+    assert.ok(process.env.ROUTER_BASE_URL, 'ROUTER_BASE_URL must be set in router mode');
+
+    const response = await request('GET', baseUrl, '/api/models');
+    assert.strictEqual(response.status, 200);
+    const ids = response.body.models.map(m => m.id);
+    assert.deepEqual(ids, [
+      'auto',
+      'openai/gpt-oss-120b',
+      'openrouter/free',
+      'openrouter/auto',
+      'gemini-2.0-flash',
+      'gemini-2.5-flash',
+      'gpt-oss-120b',
+      'gemini-flash',
+      'llama-3.3-70b',
+      'mistral-small-3.2-24b',
+      'glm-4.5-flash'
+    ], 'router-mode model list must be unchanged from before');
+  });
+
   it('should filter out blocked model names', async () => {
     const response = await request('GET', baseUrl, '/api/models');
     assert.strictEqual(response.status, 200);

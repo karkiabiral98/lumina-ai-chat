@@ -63,6 +63,31 @@ async function getProvider() {
 }
 
 async function listModels() {
+  // Non-router mode (direct provider): skip the hardcoded MODEL_CATALOG in
+  // the dropdown. Offer only "auto" (which resolves to the configured env
+  // provider's model) plus the configured provider's own model. This keeps
+  // the list honest — never advertise a model we cannot actually reach.
+  const hasRouterKey = !!(process.env.ROUTER_API_KEY && process.env.ROUTER_BASE_URL);
+  if (!hasRouterKey) {
+    const providerName = config.aiProvider; // 'groq' | 'gemini' | ...
+    const provider = await getProviderById(providerName);
+    // The concrete model id we actually wire requests to: the provider's own
+    // configured model, else GEMINI_MODEL, else the shared AI_MODEL, else unknown.
+    const wireModel = (provider && provider.model) || process.env.GEMINI_MODEL || config.providerModel || 'unknown';
+    // Label/vision come from a static catalog entry that matches this provider
+    // and model id, so the UI still shows a friendly name; fall back to the id.
+    const catalogEntry = MODEL_CATALOG.find(m => m.provider === providerName && m.id === wireModel)
+      || MODEL_CATALOG.find(m => m.provider === providerName)
+      || null;
+    const label = catalogEntry ? catalogEntry.label : wireModel;
+    const vision = catalogEntry ? !!catalogEntry.vision : false;
+    const enabled = !!(provider && provider.isConfigured());
+    return [
+      { id: 'auto', label: 'Lumina Auto', enabled, provider: providerName, vision: true },
+      { id: wireModel, label, enabled, provider: providerName, vision },
+    ];
+  }
+
   const catalog = await Promise.all(MODEL_CATALOG.map(async (m) => {
     const provider = await getProviderById(m.provider);
     const enabled = !!(provider && provider.isConfigured());

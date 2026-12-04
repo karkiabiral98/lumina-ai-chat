@@ -317,3 +317,8 @@ A1 complete per spec.
 
 ### Outstanding
 None — all 8 tasks complete.
+
+## NON-ROUTER MODEL INVARIANT + FRONTEND AUTO FALLBACK (done 2026-12-04)
+- Added tests/noRouterModels.test.js (3 tests: no-router vars + AI_PROVIDER=gemini + mock GEMINI_API_KEY + GEMINI_MODEL=gemini-2.5-flash: auto first, every /api/models id accepted by POST /api/chat 200, unlisted id → 400 "Model not allowed."); added tests/modelFallback.test.js (jsdom: stale saved model not in /api/models → select falls back to "auto"); added router-mode regression test to tests/models.test.js (ROUTER_BASE_URL + ROUTER_API_KEY → identical 11-entry list, auto first); restored 3 loosened assertions to strict "Model not allowed" (models.test.js:108/132/232, modelResolution.test.js:172) and fixed chatController instead; scoped npm test to "tests/*.test.js".
+- Evidence: npm test ×3 identical → 215 pass / 0 fail; node --check clean on 4 changed source files; git status clean of data/, .env, .tmp-test.
+- Note: git add -A will include untracked Automated-Video-Generator/ (not created by me; user to review before committing).
