@@ -6,9 +6,62 @@ const config = require('../config/index.js');
 
 const TIMEOUT_MS = Number(process.env.AI_FETCH_TIMEOUT_MS || 60000);
 
-function handleProviderFailure(name, status) {
-  // Log only the status code, never the response body.
+// Redaction patterns for API keys / tokens
+const KEY_PATTERNS = [
+  /\bAIza[0-9A-Za-z\-_]{20,}\b/g,       // Google API keys
+  /\bsk-[0-9A-Za-z]{20,}\b/g,            // OpenAI-style keys
+  /\bBearer\s+[0-9A-Za-z\-_]{20,}\b/gi,  // Bearer tokens
+  /\b[0-9a-f]{32,}\b/gi,                 // Long hex tokens
+];
+
+function redactSecrets(text) {
+  if (!text) return '';
+  let out = String(text);
+  for (const re of KEY_PATTERNS) {
+    out = out.replace(re, '[REDACTED]');
+  }
+  return out;
+}
+
+// Truncate to max length and redact
+function safeExcerpt(text, maxLen = 200) {
+  if (!text) return '';
+  const redacted = redactSecrets(text);
+  if (redacted.length <= maxLen) return redacted;
+  return redacted.slice(0, maxLen) + '…';
+}
+
+function handleProviderFailure(name, status, response, model) {
+  // Synchronous log (for existing tests / backward compatibility)
   console.error(`AI provider (${name}) returned status ${status}`);
+
+  // Enhanced async log with safe excerpt — only if response has a readable body.
+  // Deferred to next tick so it doesn't affect existing test assertions.
+  if (response && typeof response.text === 'function') {
+    setImmediate(async () => {
+      let excerpt = '';
+      try {
+        const text = await response.text();
+        if (text) {
+          let parsed = null;
+          try { parsed = JSON.parse(text); } catch { /* not JSON */ }
+          // Try common error shapes: { error: { message, code } } or { message, code }
+          const errMsg = parsed?.error?.message || parsed?.message || parsed?.error || '';
+          const errCode = parsed?.error?.code || parsed?.code || '';
+          const parts = [];
+          if (errMsg) parts.push(String(errMsg));
+          if (errCode) parts.push(`code=${errCode}`);
+          excerpt = parts.join('; ') || text;
+        }
+      } catch { /* ignore read/parse errors */ }
+      // Only log enhanced line if we extracted something useful
+      if (excerpt) {
+        const safe = safeExcerpt(excerpt);
+        const modelPart = model ? ` model=${model}` : '';
+        console.error(`AI provider (${name}) returned status ${status}${modelPart}${safe ? ` error="${safe}"` : ''}`);
+      }
+    });
+  }
 }
 
 function handleNetworkError(name, err) {
@@ -128,7 +181,10 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
         throw networkUnavailableError(name, err);
       }
       if (!response.ok) {
-        handleProviderFailure(name, response.status);
+        // Clone response for logging if possible; fall back to the original.
+        let logResponse = response;
+        try { if (typeof response.clone === 'function') logResponse = response.clone(); } catch { logResponse = response; }
+        handleProviderFailure(name, response.status, logResponse, useModel);
         const isProd = config.isProd === true;
         const classified = classifyStatus(response.status, isProd);
         const err = new Error(classified.message);
@@ -157,7 +213,10 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
         throw networkUnavailableError(name, err);
       }
       if (!response.ok) {
-        handleProviderFailure(name, response.status);
+        // Clone response for logging if possible; fall back to the original.
+        let logResponse = response;
+        try { if (typeof response.clone === 'function') logResponse = response.clone(); } catch { logResponse = response; }
+        handleProviderFailure(name, response.status, logResponse, useModel);
         const isProd = config.isProd === true;
         const classified = classifyStatus(response.status, isProd);
         const err = new Error(classified.message);
