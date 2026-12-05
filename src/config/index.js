@@ -73,6 +73,10 @@ module.exports = {
   // max_tokens: optional, undefined means provider default
   maxTokens: process.env.AI_MAX_TOKENS ? Number(process.env.AI_MAX_TOKENS) : undefined,
 
+  // F2: AI auto-title. On by default; set AUTO_TITLE_AI=0 to skip the
+  // provider call entirely (titles fall back to a cleaned first message).
+  autoTitleAI: process.env.AUTO_TITLE_AI !== '0',
+
   // Usage caps (D3). Unset, empty, or "0" → Infinity (off). A positive
   // integer enables the cap.
   maxUsers: parseLimit(process.env.MAX_USERS),

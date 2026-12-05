@@ -92,6 +92,7 @@ function migrate(db) {
       user_id     INTEGER REFERENCES users (id) ON DELETE CASCADE,
       title       TEXT NOT NULL DEFAULT 'New chat',
       custom_title INTEGER NOT NULL DEFAULT 0,
+      title_attempted INTEGER NOT NULL DEFAULT 0,
       created_at  INTEGER NOT NULL,
       updated_at  INTEGER NOT NULL
     );
@@ -125,6 +126,12 @@ function migrate(db) {
   if (!convCols.includes('user_id')) {
     db.exec('ALTER TABLE conversations ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE CASCADE');
     db.exec('CREATE INDEX IF NOT EXISTS idx_conversations_user_updated ON conversations (user_id, updated_at DESC)');
+  }
+  // F2 migration: AI auto-title marker. 0 = no title attempt yet, 1 = attempted
+  // (AI success, AI failure-with-fallback, or AI disabled). Lets the service
+  // fire at most one attempt per conversation without a second round-trip.
+  if (!convCols.includes('title_attempted')) {
+    db.exec('ALTER TABLE conversations ADD COLUMN title_attempted INTEGER NOT NULL DEFAULT 0');
   }
 }
 

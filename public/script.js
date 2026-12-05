@@ -220,6 +220,30 @@ async function fetchConversationList(search = '') {
   return conversationListCache;
 }
 
+/* ===== F2: one-shot sidebar re-fetch for the AI auto-title =====
+   After the FIRST assistant reply, the server fires a one-shot auto-title
+   generation in the background. We schedule exactly one delayed re-fetch
+   so the fresh title appears in the sidebar; renderSidebar adds a small
+   fade on the changed title (the global reduced-motion rule disables it).
+   Gated so renamed or already-attempted conversations never re-fetch.
+   Call it BEFORE addMessage('assistant', ...) — it reads the pre-update
+   conversation state. */
+let titleRefreshTimer = null;
+function scheduleTitleRefresh() {
+  const conv = currentConv;
+  if (!conv || conv.customTitle || conv.titleAttempted) return;
+  const id = conv.id;
+  clearTimeout(titleRefreshTimer);
+  titleRefreshTimer = setTimeout(async () => {
+    titleRefreshTimer = null;
+    if (Number(getCurrentId()) !== id) return; // user switched or cleared
+    try {
+      await fetchConversationList(searchQuery);
+      renderSidebar();
+    } catch { /* offline — next list fetch will catch it up */ }
+  }, 1600);
+}
+
 async function openConversation(id) {
   try {
     const data = await api(`/api/conversations/${id}`);
@@ -514,6 +538,9 @@ async function startNewChat() {
 }
 
 let searchQuery = '';
+/* F2: remembers each conversation's last shown title so renderSidebar can
+   fade the item when the AI auto-title replaces it. */
+const convTitlePrev = {};
 function renderSidebar() {
   conversationList.innerHTML = '';
   const activeId = Number(getCurrentId());
@@ -538,6 +565,13 @@ function renderSidebar() {
     const title = document.createElement('span');
     title.className = 'conversation-title';
     title.textContent = conv.title;
+    // F2: fade the title when it changes (e.g. upgraded to the AI auto-title).
+    const prev = convTitlePrev[conv.id];
+    if (prev !== undefined && prev !== conv.title) {
+      title.classList.add('f2-fade');
+      title.addEventListener('animationend', () => title.classList.remove('f2-fade'), { once: true });
+    }
+    convTitlePrev[conv.id] = conv.title;
     btn.appendChild(title);
     btn.addEventListener('click', () => selectConversation(conv.id));
 
@@ -1147,6 +1181,7 @@ async function runAssistant(messages, attachmentIds) {
 
     if (reply.trim()) {
       messages.push({ role: 'assistant', content: reply, time: Date.now(), sources });
+      scheduleTitleRefresh(); // F2: read pre-update state before addMessage
       try { await addMessage('assistant', reply, reasoningText, sources); } catch { showToast('Could not save the response'); }
     }
     try { await fetchConversationList(searchQuery); } catch { /* keep cache */ }
@@ -1156,6 +1191,7 @@ async function runAssistant(messages, attachmentIds) {
     if (err.name === 'AbortError') {
       if (reply.trim()) {
         messages.push({ role: 'assistant', content: reply, time: Date.now(), sources });
+        scheduleTitleRefresh(); // F2: pre-update state, before addMessage
         try { await addMessage('assistant', reply, reasoningText, sources); } catch { /* ignore */ }
       }
       try { await fetchConversationList(searchQuery); } catch { /* keep cache */ }
@@ -1510,10 +1546,16 @@ chat.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); searchInput.focus(); }
-  else if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); startNewChat(); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); startNewChat(); }
   else if (e.key === 'Escape') {
-    if (modalIds.some(id => !document.getElementById(id).hidden)) closeAllModals();
-    else if (isNarrowScreen() && app.classList.contains('sidebar-open')) closeSidebar();
+    if (isStreaming && activeAbort) {
+      e.preventDefault();
+      activeAbort.abort();
+    } else if (modalIds.some(id => !document.getElementById(id).hidden)) {
+      closeAllModals();
+    } else if (isNarrowScreen() && app.classList.contains('sidebar-open')) {
+      closeSidebar();
+    }
   }
 });
 

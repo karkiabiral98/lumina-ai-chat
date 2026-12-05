@@ -96,7 +96,11 @@ function createOpenAICompatProvider({ name, url, model, apiKey }) {
       messages,
       temperature: clampedTemp,
     };
-    if (typeof config.maxTokens === 'number' && config.maxTokens > 0) {
+    // Per-call override (F2 title call passes a small cap like 16).
+    // Falls back to the static config value; neither set → provider default.
+    if (typeof opts.max_tokens === 'number' && Number.isFinite(opts.max_tokens) && opts.max_tokens > 0) {
+      body.max_tokens = Math.max(1, Math.floor(opts.max_tokens));
+    } else if (typeof config.maxTokens === 'number' && config.maxTokens > 0) {
       body.max_tokens = config.maxTokens;
     }
     if (opts.stream === true) {

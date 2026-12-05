@@ -3,6 +3,7 @@
 // data layer, never trusted from the client.
 const service = require('../services/conversationService');
 const attachments = require('../db/attachments');
+const autoTitleService = require('../services/autoTitleService');
 const { parse, conversationIdParam, renameBody, searchQuery, messageBody, messageCreateBody, importBody } = require('../validation/schemas');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -50,6 +51,14 @@ const addMessage = asyncHandler(async (req, res) => {
   if (body.error) return res.status(400).json({ error: body.error });
   const conversation = service.addMessage(req.user.id, id.data.id, body.data.role, body.data.content, body.data.reasoning, body.data.sources);
   if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  // F2: after the FIRST assistant reply of a still-auto-titled
+  // conversation, fire-and-forget a one-shot AI auto-title. It is never
+  // awaited, so it can't delay this response. The one-attempt,
+  // don't-override-user-rename and ownership guards are enforced in SQL
+  // (db/conversations.setAutoTitle).
+  if (body.data.role === 'assistant' && !conversation.customTitle && !conversation.titleAttempted) {
+    autoTitleService.maybeGenerateTitle(req.user.id, id.data.id).catch(() => {});
+  }
   // Link any pending attachments to the newest message in this conversation.
   if (Array.isArray(body.data.attachmentIds) && body.data.attachmentIds.length) {
     const last = conversation.messages[conversation.messages.length - 1];

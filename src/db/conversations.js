@@ -7,6 +7,7 @@ function rowToConversation(row, messages = []) {
     id: row.id,
     title: row.title,
     customTitle: !!row.custom_title,
+    titleAttempted: !!row.title_attempted,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     messages,
@@ -140,6 +141,23 @@ function addMessage(userId, conversationId, role, content, reasoning = '', sourc
   return getById(userId, conversationId);
 }
 
+// F2: store the AI auto-title. One attempt per conversation, ever:
+//   - only when the user has NOT renamed it (custom_title = 0)
+//   - only when no attempt has been recorded (title_attempted = 0)
+//   - ownership via WHERE user_id = ? — a foreign user's call is a no-op.
+// The marker is set on success AND on failure-with-fallback, so a broken
+// provider can never spam the title prompt on every message.
+// Returns true if the title was written, false otherwise.
+function setAutoTitle(userId, id, title) {
+  const clean = String(title || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return false;
+  const now = Date.now();
+  const info = db.prepare(
+    'UPDATE conversations SET title = ?, title_attempted = 1, updated_at = ? WHERE id = ? AND user_id = ? AND custom_title = 0 AND title_attempted = 0'
+  ).run(clean.slice(0, 60), now, id, userId);
+  return Number(info.changes) > 0;
+}
+
 // Delete a message and everything after it (Regenerate / edit-and-resend).
 function deleteFromMessage(userId, conversationId, messageId) {
   const owner = db.prepare('SELECT id FROM conversations WHERE id = ? AND user_id = ?').get(conversationId, userId);
@@ -163,4 +181,4 @@ function claimOrphanedConversations(userId) {
   return Number(info.changes);
 }
 
-module.exports = { list, getById, create, createWithMessages, rename, remove, addMessage, deleteFromMessage, clearAll, claimOrphanedConversations };
+module.exports = { list, getById, create, createWithMessages, rename, remove, addMessage, deleteFromMessage, clearAll, claimOrphanedConversations, setAutoTitle };

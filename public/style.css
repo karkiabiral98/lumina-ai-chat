@@ -231,6 +231,10 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* F2: gentle fade when a title gets upgraded to the AI auto-title.
+   The global prefers-reduced-motion rule zeroes this duration. */
+.conversation-title.f2-fade { animation: conv-title-fade 220ms ease-out; }
+@keyframes conv-title-fade { from { opacity: 0; } to { opacity: 1; } }
 
 .conversation-actions {
   display: flex;
