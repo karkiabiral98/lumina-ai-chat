@@ -191,10 +191,9 @@ const chat = asyncHandler(async (req, res) => {
     const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
     const usedToday = require('../db/users').usageForUserSince(req.user.id, sinceMs);
     if (usedToday >= c.dailyMessageLimit) {
-      // Seconds until next UTC midnight so the browser knows when to retry.
-      const now = new Date();
-      const nextUtcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-      const retryAfter = Math.max(0, Math.ceil((nextUtcMidnight - now) / 1000));
+      // Rolling window: oldest record in window + 24h is when a slot frees.
+      const oldest = require('../db/users').usageOldestInWindow(req.user.id, sinceMs);
+      const retryAfter = oldest ? Math.max(0, Math.ceil((oldest.oldestMs + 24 * 60 * 60 * 1000 - Date.now()) / 1000)) : 0;
       return res.status(429).setHeader('Retry-After', String(retryAfter)).json({ error: 'Daily message limit reached. Please try again tomorrow.' });
     }
   }
@@ -262,10 +261,9 @@ const stream = asyncHandler(async (req, res) => {
     const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
     const usedToday = require('../db/users').usageForUserSince(req.user.id, sinceMs);
     if (usedToday >= c.dailyMessageLimit) {
-      // Seconds until next UTC midnight so the browser knows when to retry.
-      const now = new Date();
-      const nextUtcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-      const retryAfter = Math.max(0, Math.ceil((nextUtcMidnight - now) / 1000));
+      // Rolling window: oldest record in window + 24h is when a slot frees.
+      const oldest = require('../db/users').usageOldestInWindow(req.user.id, sinceMs);
+      const retryAfter = oldest ? Math.max(0, Math.ceil((oldest.oldestMs + 24 * 60 * 60 * 1000 - Date.now()) / 1000)) : 0;
       return res.status(429).setHeader('Retry-After', String(retryAfter)).json({ error: 'Daily message limit reached. Please try again tomorrow.' });
     }
   }
@@ -389,4 +387,34 @@ const stream = asyncHandler(async (req, res) => {
 });
 
 
-module.exports = { models, chat, stream, searchStatus };
+// F5 — usage meter. Reuses the exact same rolling-24h counter the chat/stream
+// routes use above (rolling 24h over usage_records via usageForUserSince),
+// so the meter can never disagree with the limit that actually blocks sends.
+const usage = asyncHandler((req, res) => {
+  const c = cfg();
+  // limit null => unlimited (unset/empty/"0" all parse to Infinity or 0).
+  const limit =
+    c.dailyMessageLimit === Infinity || c.dailyMessageLimit === 0
+      ? null
+      : c.dailyMessageLimit;
+
+  let used = 0;
+  let resetsAt = null;
+  if (req.user) {
+    const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+    used = require('../db/users').usageForUserSince(req.user.id, sinceMs);
+    // resetsAt = oldest record in window + 24h when at/above limit; null when below.
+    if (used >= limit) {
+      const oldest = require('../db/users').usageOldestInWindow(req.user.id, sinceMs);
+      if (oldest) resetsAt = new Date(oldest.oldestMs + 24 * 60 * 60 * 1000).toISOString();
+    }
+  }
+
+  res.json({
+    used,
+    limit,
+    resetsAt,
+  });
+});
+
+module.exports = { models, chat, stream, searchStatus, usage };

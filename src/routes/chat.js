@@ -17,5 +17,8 @@ router.get('/models', (req, res, next) => {
 router.get('/search-status', ctrl.searchStatus);
 router.post('/chat', requireAuth, ctrl.chat);
 router.post('/chat/stream', requireAuth, ctrl.stream);
+// F5 — read-only usage meter. Rate-limited by router.use above; GET needs
+// no CSRF token. Requires a session so it can only return the caller's data.
+router.get('/usage', requireAuth, ctrl.usage);
 
 module.exports = router;

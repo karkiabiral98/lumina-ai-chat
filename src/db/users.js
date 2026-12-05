@@ -132,6 +132,13 @@ function usageForUserSince(userId, sinceMs) {
   return Number(db.prepare('SELECT COUNT(*) AS n FROM usage_records WHERE user_id = ? AND created_at >= ?').get(userId, sinceMs).n);
 }
 
+// Get the oldest usage record still inside the rolling 24h window (created_at >= sinceMs).
+// Returns { oldestMs: number } or null if no records in the window.
+function usageOldestInWindow(userId, sinceMs) {
+  const row = db.prepare('SELECT MIN(created_at) AS oldestMs FROM usage_records WHERE user_id = ? AND created_at >= ?').get(userId, sinceMs);
+  return row && row.oldestMs != null ? { oldestMs: row.oldestMs } : null;
+}
+
 function usageSummaryAll() {
   return db.prepare(
     `SELECT provider, model, status, COUNT(*) AS n
@@ -152,7 +159,7 @@ module.exports = {
   rowToUser, createUser, findByEmail, findById, updateDisplayName, updatePassword, deleteUser, countUsers,
   createSession, getValidSession, rotateSession, destroySession, destroyAllSessionsForUser, pruneExpiredSessions,
   createResetToken, consumeResetToken,
-  insertUsage, usageForUserSince, usageSummaryAll, totalUsageCount,
+  insertUsage, usageForUserSince, usageOldestInWindow, usageSummaryAll, totalUsageCount,
   insertAudit,
   SESSION_TTL_MS,
 };

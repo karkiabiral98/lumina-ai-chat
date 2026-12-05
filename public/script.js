@@ -22,6 +22,7 @@ const attachInput = document.getElementById('attach-input');
 const attachBtn = document.getElementById('attach-btn');
 const attachChips = document.getElementById('attachment-chips');
 const attachHint = document.getElementById('attach-hint');
+const usageMeter = document.getElementById('usage-meter');
 
 /* Functional (non-essential) storage is gated on cookie consent */
 const COOKIE_KEY = 'ai-chat-cookie-consent';
@@ -1073,7 +1074,11 @@ async function streamChat(messages, handlers, signal, attachmentIds) {
       const data = await res.json();
       message = data.error || message;
     } catch { /* body wasn't JSON */ }
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = res.status;
+    // F5: carry Retry-After so the meter can show the local reset time.
+    try { err.retryAfter = Number(res.headers.get('Retry-After')); } catch { err.retryAfter = null; }
+    throw err;
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
@@ -1111,6 +1116,73 @@ function setStreamingUI(streaming) {
   sendBtn.disabled = streaming;
   stopBtn.hidden = !streaming;
   progressBar.classList.toggle('active', streaming);
+}
+
+/* ===== F5 — usage meter (quiet rolling-24h limit line near the composer) =====
+   Reuses the server's /api/usage. Only shown when a daily limit is set
+   (limit !== null). At the limit it disables send and shows the local reset
+   time. Never auto-retries. Text is set with textContent only. */
+let usageState = { limit: null, used: 0, resetsAtMs: null };
+let usageBlocked = false;
+
+function formatUsageReset(resetsAtMs) {
+  const d = resetsAtMs ? new Date(resetsAtMs) : null;
+  if (!d || isNaN(d.getTime())) return 'midnight UTC';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function updateUsageSendState() {
+  // setStreamingUI already owns send/stop during a stream, so only touch the
+  // idle state.
+  if (isStreaming) return;
+  sendBtn.disabled = usageBlocked;
+}
+
+function setUsageMeterUI() {
+  if (!usageMeter) return;
+  if (usageState.limit === null) {
+    // Unlimited: show nothing, never block.
+    usageBlocked = false;
+    usageMeter.hidden = true;
+    usageMeter.classList.remove('blocked');
+    usageMeter.textContent = '';
+    updateUsageSendState();
+    return;
+  }
+  usageMeter.hidden = false;
+  if (usageBlocked || usageState.used >= usageState.limit) {
+    usageBlocked = true;
+    usageMeter.classList.add('blocked');
+    usageMeter.textContent =
+      `Daily limit reached. Try again at ${formatUsageReset(usageState.resetsAtMs)}`;
+  } else {
+    usageBlocked = false;
+    usageMeter.classList.remove('blocked');
+    usageMeter.textContent = `${usageState.used} / ${usageState.limit} messages in the last 24 hours`;
+  }
+  updateUsageSendState();
+}
+
+// 429 fallback: reflect the limit from the server's Retry-After without an
+// extra round-trip.
+function setUsageBlockedFromRetryAfter(retryAfterSec) {
+  if (!usageMeter) return;
+  usageBlocked = true;
+  if (usageState.limit === null) usageState.limit = 1;
+  usageState.resetsAtMs = Date.now() + Math.max(0, retryAfterSec) * 1000;
+  setUsageMeterUI();
+}
+
+async function refreshUsageMeter() {
+  if (!usageMeter) return;
+  let data = null;
+  try { data = await api('/api/usage'); } catch { /* offline or 401 (api handled) */ }
+  if (data && 'limit' in data) {
+    usageState.limit = data.limit;
+    usageState.used = Number(data.used) || 0;
+    usageState.resetsAtMs = data.resetsAt ? new Date(data.resetsAt).getTime() : null;
+  }
+  setUsageMeterUI();
 }
 
 async function runAssistant(messages, attachmentIds) {
@@ -1281,6 +1353,12 @@ async function runAssistant(messages, attachmentIds) {
     } else {
       typingRow.remove();
       if (row) row.remove();
+      if (err.status === 429) {
+        // F5: daily limit hit mid-send — surface it on the meter with the
+        // server's reset time. No retry button; the user waits for the reset.
+        if (Number.isFinite(err.retryAfter)) setUsageBlockedFromRetryAfter(err.retryAfter);
+        else refreshUsageMeter();
+      }
       try { await fetchConversationList(searchQuery); } catch { /* keep cache */ }
       renderSidebar();
       renderMessages();
@@ -1302,6 +1380,8 @@ async function runAssistant(messages, attachmentIds) {
     setStreamingUI(false);
     progressStop();
     input.focus();
+    // F5: keep the meter current after every send (and after a 429).
+    refreshUsageMeter();
   }
 }
 
@@ -1418,6 +1498,11 @@ form.addEventListener('submit', async (e) => {
   const text = input.value.trim();
   const hasAttachments = pendingAttachments.some(a => a.id);
   if ((!text && !hasAttachments) || isStreaming) return;
+  if (usageBlocked) {
+    // Daily limit already reached — never auto-retry.
+    refreshUsageMeter();
+    return;
+  }
   await sendMessage(text || (hasAttachments ? 'Please review the attached file(s).' : ''));
 });
 
@@ -1724,6 +1809,7 @@ async function init() {
   try { await loadModels(); } catch { /* models are optional UI */ }
   try { await loadSearchStatus(); } catch { /* toggle stays disabled */ }
   try { await importLegacyOnce(); } catch { /* import is best-effort */ }
+  try { await refreshUsageMeter(); } catch { /* meter stays hidden when unlimited */ }
   try { await fetchConversationList(''); } catch { /* offline — ensureConversation retries */ }
   try { await ensureConversation(); } catch { currentConv = null; }
   renderMessages();

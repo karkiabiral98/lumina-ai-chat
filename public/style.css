@@ -1049,6 +1049,18 @@ body {
   margin-inline: auto;
 }
 
+/* F5 — usage meter: quiet line above the composer hint, hidden when the
+   account has no daily limit. Theme tokens only; fits 390px without wrap. */
+.usage-meter {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding: 0 0 2px;
+  max-width: var(--max-width);
+  margin-inline: auto;
+}
+.usage-meter.blocked { color: var(--danger-text, var(--accent-primary)); font-weight: 600; }
+
 /* ===== Footer ===== */
 .app-footer {
   display: flex;
