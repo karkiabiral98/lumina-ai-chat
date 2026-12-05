@@ -956,17 +956,69 @@ function refreshEmptyState() {
 }
 
 /* ===== Auto-scroll + scroll-to-bottom button ===== */
+/**
+ * Pure decision helper (unit-testable, no DOM side effects).
+ * Returns { nearBottom, showButton, shouldAutoScroll }.
+ * Threshold: ~120px from bottom. Button shows when NOT near bottom.
+ * Auto-scroll only if nearBottom AND user hasn't scrolled up.
+ */
+function scrollState({ scrollTop, clientHeight, scrollHeight, userScrolledUp }) {
+  const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+  const nearBottom = distanceFromBottom < 120;
+  return {
+    nearBottom,
+    showButton: !nearBottom,
+    shouldAutoScroll: nearBottom && !userScrolledUp
+  };
+}
+
 function isNearBottom() {
-  return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180;
+  // Legacy helper kept for any callers; uses 120px threshold now.
+  return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
 }
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function scrollChatToBottom(smooth = true) {
-  chat.scrollTo({ top: chat.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  const behavior = (smooth && !prefersReducedMotion()) ? 'smooth' : 'auto';
+  chat.scrollTo({ top: chat.scrollHeight, behavior });
 }
+
+// On window (not a script-local `let`) so jsdom tests can observe/reset it
+// and so the F3 scroll logic stays inspectable from the console.
+window.userScrolledUp = false;
+
 function updateScrollButton() {
-  scrollBottomBtn.hidden = isNearBottom();
+  const state = scrollState({
+    scrollTop: chat.scrollTop,
+    clientHeight: chat.clientHeight,
+    scrollHeight: chat.scrollHeight,
+    userScrolledUp
+  });
+  scrollBottomBtn.hidden = !state.showButton;
 }
-chat.addEventListener('scroll', updateScrollButton);
-scrollBottomBtn.addEventListener('click', () => scrollChatToBottom(true));
+
+chat.addEventListener('scroll', () => {
+  // User scrolled up if they're not at the bottom and moved up
+  const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10;
+  if (!atBottom && chat.scrollTop < chat.dataset.lastScrollTop) {
+    userScrolledUp = true;
+  }
+  // Reset when user scrolls to bottom
+  if (atBottom) {
+    userScrolledUp = false;
+  }
+  chat.dataset.lastScrollTop = chat.scrollTop;
+  updateScrollButton();
+});
+
+scrollBottomBtn.addEventListener('click', () => {
+  userScrolledUp = false; // re-enable auto-scroll
+  scrollChatToBottom(true);
+  updateScrollButton();
+});
 
 /* ===== Streaming ===== */
 let activeAbort = null;
@@ -1081,13 +1133,31 @@ async function runAssistant(messages, attachmentIds) {
   let renderQueued = false;
   let sources = [];
   let searchNote = null;
+  let lastRenderTime = 0;
+  const RENDER_THROTTLE_MS = 60;
+
   const render = () => {
     renderQueued = false;
     if (!bubble) return;
+    // Throttle: only render if enough time has passed since last render
+    const now = performance.now();
+    if (now - lastRenderTime < RENDER_THROTTLE_MS) {
+      // Reschedule for the remaining time
+      const remaining = RENDER_THROTTLE_MS - (now - lastRenderTime);
+      setTimeout(render, remaining);
+      return;
+    }
+    lastRenderTime = now;
     bubble.innerHTML = renderMarkdown(reply);
     bubble.classList.add('streaming-cursor');
     enhanceCodeBlocks(bubble);
-    if (isNearBottom()) scrollChatToBottom(false);
+    const state = scrollState({
+      scrollTop: chat.scrollTop,
+      clientHeight: chat.clientHeight,
+      scrollHeight: chat.scrollHeight,
+      userScrolledUp
+    });
+    if (state.shouldAutoScroll) scrollChatToBottom(false);
   };
   const queueRender = () => {
     if (renderQueued) return;
@@ -1098,7 +1168,13 @@ async function runAssistant(messages, attachmentIds) {
     reasoningRenderQueued = false;
     if (!reasoningBody) return;
     reasoningBody.textContent = reasoningText + (reasoningTruncated ? '\n…' : '');
-    if (isNearBottom()) scrollChatToBottom(false);
+    const state = scrollState({
+      scrollTop: chat.scrollTop,
+      clientHeight: chat.clientHeight,
+      scrollHeight: chat.scrollHeight,
+      userScrolledUp
+    });
+    if (state.shouldAutoScroll) scrollChatToBottom(false);
   };
   const queueReasoning = () => {
     if (reasoningRenderQueued) return;
@@ -1168,7 +1244,11 @@ async function runAssistant(messages, attachmentIds) {
       onFallback: async (info) => { fallbackInfo = info; },
     }, activeAbort.signal, attachmentIds);
 
-    if (renderQueued && bubble) { renderQueued = false; bubble.innerHTML = renderMarkdown(reply); }
+    if (renderQueued && bubble) {
+      renderQueued = false;
+      bubble.innerHTML = renderMarkdown(reply);
+      enhanceCodeBlocks(bubble);
+    }
     if (bubble) bubble.classList.remove('streaming-cursor');
     typingRow.remove(); // safety: never leave the typing indicator behind
     if (reasoningWrap) reasoningWrap.open = false; // collapse when the answer arrives
