@@ -1283,6 +1283,38 @@ async function regenerateResponse() {
   await runAssistant(history); // regenerate carries no attachments
 }
 
+/* ===== Keyboard shortcuts — pure decision helpers (unit-testable) =====
+   Each helper reads only event/state fields and returns a decision, with no
+   DOM side effects. That keeps the IME guards (isComposing / keyCode 229,
+   which matter for Nepali typing) testable without a browser. */
+// Should this keydown on the composer trigger send?
+function enterEventShouldSend(e) {
+  if (e.key !== 'Enter') return false;   // only Enter
+  if (e.shiftKey) return false;          // Shift+Enter → insert a newline
+  if (e.isComposing) return false;        // IME composition in progress
+  if (e.keyCode === 229) return false;    // legacy IME key-down (keyboards that
+                                          // report 229 while composing)
+  return true;
+}
+// Map a global keydown to a shortcut command. Returns 'search' | 'new-chat'
+// | 'escape' | null. null = do nothing. Extra modifiers (Alt, or Shift on K)
+// never fire; mid-composition (IME) never fires.
+function globalShortcutCommand(e) {
+  if (e.isComposing) return null;          // ignore every shortcut inside IME
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') return 'search';
+  if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') return 'new-chat';
+  if (e.key === 'Escape') return 'escape';
+  return null;
+}
+// What does Escape do, given current state? Pure over `state`.
+function escapeAction(state) {
+  if (state.streaming && state.hasAbort) return 'abort';
+  if (state.modalOpen) return 'close-modal';
+  if (state.narrow && state.sidebarOpen) return 'close-sidebar';
+  return 'none';
+}
+
 /* ===== Composer ===== */
 const ENTER_KEY = 'ai-chat:enter-to-send';
 function enterToSend() {
@@ -1295,7 +1327,7 @@ function autoGrow() {
 }
 input.addEventListener('input', autoGrow);
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && enterToSend()) {
+  if (enterEventShouldSend(e) && enterToSend()) {
     e.preventDefault();
     form.requestSubmit();
   }
@@ -1544,18 +1576,20 @@ chat.addEventListener('click', (e) => {
 
 /* Keyboard shortcuts */
 document.addEventListener('keydown', (e) => {
-  const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); searchInput.focus(); }
-  else if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); startNewChat(); }
-  else if (e.key === 'Escape') {
-    if (isStreaming && activeAbort) {
-      e.preventDefault();
-      activeAbort.abort();
-    } else if (modalIds.some(id => !document.getElementById(id).hidden)) {
-      closeAllModals();
-    } else if (isNarrowScreen() && app.classList.contains('sidebar-open')) {
-      closeSidebar();
-    }
+  const command = globalShortcutCommand(e);
+  if (command === 'search') { e.preventDefault(); searchInput.focus(); }
+  else if (command === 'new-chat') { e.preventDefault(); startNewChat(); }
+  else if (command === 'escape') {
+    const action = escapeAction({
+      streaming: isStreaming,
+      hasAbort: !!activeAbort,
+      modalOpen: modalIds.some(id => !document.getElementById(id).hidden),
+      narrow: isNarrowScreen(),
+      sidebarOpen: app.classList.contains('sidebar-open')
+    });
+    if (action === 'abort') { e.preventDefault(); activeAbort.abort(); }
+    else if (action === 'close-modal') { closeAllModals(); }
+    else if (action === 'close-sidebar') { closeSidebar(); }
   }
 });
 
