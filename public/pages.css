@@ -177,6 +177,22 @@ img, svg { display: block; }
 .password-toggle[aria-pressed="true"] { color: var(--brand); }
 .password-toggle svg { width: 20px; height: 20px; }
 
+/* Show exactly ONE eye at a time. The base `img, svg { display: block }` rule
+   earlier in this file overrides the [hidden] attribute, which is why the eye
+   and the slashed-eye both rendered side by side. Re-assert here that a
+   hidden icon stays out of the layout, so [hidden] always wins. */
+.password-toggle [hidden] { display: none; }
+
+/* Hide the browser's own native password-reveal / clear / autofill icons
+   (Edge, Safari, Chrome) so they do not stack on top of the custom eye. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear,
+input[type="password"]::-webkit-credentials-auto-fill-button {
+  display: none;
+  opacity: 0;
+  width: 0;
+}
+
 /* Auth messages (error / success) */
 .auth-message {
   display: none;

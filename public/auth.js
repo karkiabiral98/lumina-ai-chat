@@ -65,8 +65,14 @@ function wirePasswordToggles() {
       toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
       var eye = toggle.querySelector('.icon-eye');
       var eyeOff = toggle.querySelector('.icon-eye-off');
-      if (eye) eye.hidden = showing;
-      if (eyeOff) eyeOff.hidden = !showing;
+      // Keep exactly one icon showing. aria-pressed now means:
+      //   false → password hidden  → show the plain eye
+      //   true  → password visible → show the slashed eye (eye-off)
+      // Toggle the `hidden` ATTRIBUTE, not the `.hidden` property, because
+      // `hidden` is not a reflected property on SVG elements — the attribute
+      // is what the CSS `.password-toggle [hidden]{display:none}` rule reads.
+      if (eye) eye.toggleAttribute('hidden', !showing);
+      if (eyeOff) eyeOff.toggleAttribute('hidden', showing);
     });
   });
 }
