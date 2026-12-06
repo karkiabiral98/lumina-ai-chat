@@ -52,14 +52,15 @@
 | `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Gemini 端点。 |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini 默认模型。 |
 
-### 安全与配额
+### Security & Quotas
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `RATE_LIMIT` | `30` | 每分钟每 IP 的最大请求数。防止滥用。 |
-| `SESSION_TTL_MS` | `2592000000` (30天) | Session 有效期（毫秒）。 |
-| `MAX_USERS` | *(unset → Infinity)* | 允许注册的用户总数上限。设为正整数后可启用注册用户数封顶；不设、设为空字符串或 `"0"` 都表示关闭（无限制）。 |
-| `DAILY_MESSAGE_LIMIT` | *(unset → Infinity)* | 每个用户每天的消息条数上限。用于防止单用户无限刷 API。设为正整数后生效；不设、设为空字符串或 `"0"` 都表示关闭（无限制）。 |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RATE_LIMIT` | `30` | Maximum requests per IP per minute. Prevents abuse. |
+| `SESSION_TTL_MS` | `2592000000` (30 days) | Session lifetime in milliseconds. |
+| `MAX_USERS` | *(unset → Infinity)* | Total user registration cap. Set to positive integer to enable cap; unset, empty string, or "0" means off (unlimited). |
+| `DAILY_MESSAGE_LIMIT` | *(unset → Infinity)* | Per-user daily message cap to prevent infinite API usage. Set to positive integer to enable; unset, empty string, or "0" means off (unlimited). |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | *(unset)* | Optional demo account. If both set, creates that user on server start (if not exists). Demo account does NOT count toward MAX_USERS cap; can login even when cap reached. Password must be >= 8 chars. If skipped (password too short or user exists) only logs warning — never logs actual credentials. Do not set to enable this feature. |
 
 ### 搜索功能 (可选)
 
