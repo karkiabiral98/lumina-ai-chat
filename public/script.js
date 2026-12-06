@@ -23,6 +23,7 @@ const attachBtn = document.getElementById('attach-btn');
 const attachChips = document.getElementById('attachment-chips');
 const attachHint = document.getElementById('attach-hint');
 const usageMeter = document.getElementById('usage-meter');
+const modeSelect = document.getElementById('mode-select');
 
 /* Functional (non-essential) storage is gated on cookie consent */
 const COOKIE_KEY = 'ai-chat-cookie-consent';
@@ -173,6 +174,7 @@ const IMPORT_FLAG = 'ai-chat:imported';
 
 let conversationListCache = []; // list view (no messages; server hides empty chats)
 let currentConv = null;         // open conversation incl. messages
+let pendingMode = null;         // mode chosen while no conversation is open yet
 
 async function api(path, { method = 'GET', body, csrf } = {}) {
   const headers = body ? { 'Content-Type': 'application/json' } : {};
@@ -272,7 +274,8 @@ async function ensureConversation() {
     await openConversation(conversationListCache[0].id);
     if (currentConv) return currentConv;
   }
-  const data = await api('/api/conversations', { method: 'POST' });
+  const data = await api('/api/conversations', { method: 'POST', body: newConversationBody(pendingMode) });
+  pendingMode = null;
   currentConv = data.conversation;
   setCurrentId(currentConv.id);
   updateModeSelect();
@@ -384,7 +387,8 @@ async function uploadPendingAttachment(file) {
   try { conv = await ensureConversation(); } catch { /* create below */ }
   if (!conv) {
     try {
-      const data = await api('/api/conversations', { method: 'POST' });
+      const data = await api('/api/conversations', { method: 'POST', body: newConversationBody(pendingMode) });
+      pendingMode = null;
       currentConv = data.conversation;
       setCurrentId(currentConv.id);
       conv = currentConv;
@@ -532,7 +536,8 @@ async function startNewChat() {
   clearCurrentId();
   currentConv = null;
   try {
-    const data = await api('/api/conversations', { method: 'POST' });
+    const data = await api('/api/conversations', { method: 'POST', body: newConversationBody(pendingMode) });
+    pendingMode = null;
     currentConv = data.conversation;
     setCurrentId(currentConv.id);
     await fetchConversationList(searchQuery);
@@ -762,19 +767,39 @@ function loadModeSelect() {
   }
 }
 
+// Pure helpers (no DOM): decide how a mode change should be applied.
+// - open conversation (id): PATCH its mode endpoint
+// - no open conversation yet: remember the mode for the next create, no fetch
+function modeChangePlan(currentConv, mode) {
+  if (currentConv && currentConv.id) {
+    return { kind: 'patch', url: `/api/conversations/${currentConv.id}/mode`, body: { mode } };
+  }
+  return { kind: 'remember', mode };
+}
+
+// Body for the next POST /api/conversations from a remembered mode.
+// Returns { mode } when pendingMode holds a valid choice, else undefined.
+function newConversationBody(pendingMode) {
+  if (pendingMode) return { mode: pendingMode };
+  return undefined;
+}
+
 function initModeSelect() {
   const select = document.getElementById('mode-select');
   if (!select) return;
   loadModeSelect();
   select.addEventListener('change', async () => {
-    if (!currentConv || !currentConv.id) return;
     const mode = select.value;
+    const plan = modeChangePlan(currentConv, mode);
+    if (plan.kind === 'remember') {
+      // No open conversation: just remember the choice, no PATCH.
+      pendingMode = plan.mode;
+      return;
+    }
     try {
-      const data = await api(`/api/conversations/${currentConv.id}/mode`, {
-        method: 'PATCH',
-        body: { mode }
-      });
+      const data = await api(plan.url, { method: 'PATCH', body: plan.body });
       currentConv = data.conversation;
+      pendingMode = null;
     } catch {
       // Revert on error
       select.value = currentConv.mode || 'chat';
@@ -785,8 +810,11 @@ function initModeSelect() {
 
 function updateModeSelect() {
   const select = document.getElementById('mode-select');
-  if (!select || !currentConv) return;
-  select.value = currentConv.mode || 'chat';
+  if (!select) return;
+  if (currentConv) {
+    select.value = currentConv.mode || 'chat';
+    pendingMode = null; // a conversation is open now — remember nothing
+  }
 }
 
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
@@ -1094,6 +1122,7 @@ async function streamChat(messages, handlers, signal, attachmentIds) {
   const payload = { messages };
   if (selectedModel) payload.model = selectedModel;
   if (searchActive()) payload.search = true;
+  if (currentConv && currentConv.mode) payload.mode = currentConv.mode;
   const ids = Array.isArray(attachmentIds) ? attachmentIds.filter(Boolean) : [];
   if (ids.length) payload.attachmentIds = ids;
 
@@ -1168,6 +1197,7 @@ function setStreamingUI(streaming) {
   sendBtn.disabled = streaming;
   stopBtn.hidden = !streaming;
   progressBar.classList.toggle('active', streaming);
+  if (modeSelect) modeSelect.disabled = streaming;
 }
 
 /* ===== F5 — usage meter (quiet rolling-24h limit line near the composer) =====

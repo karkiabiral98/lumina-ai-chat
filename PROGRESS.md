@@ -383,3 +383,7 @@ None — all 8 tasks complete.
 - PATCH /api/conversations/:id/mode missing mode -> same Zod enum error (required field).
 - POST /api/chat invalid mode -> same Zod enum error (chatBody schema).
 - All 322 tests pass (npm test 3 identical runs); frontend mode selector NOT built (A2 = NOT DONE).
+
+## MODE SELECTOR BEHAVIOR - frontend fix (done 2026-12-06)
+- public/script.js: on PATCH fail revert select + toast (textContent only); empty new chat remembers mode (pendingMode, no localStorage) and posts it on create; streamChat sends payload.mode; select disabled during streaming, re-enabled in runAssistant finally (success/stop/error).
+- Added tests/modeSelectorBehavior.test.js (6 jsdom tests). Full suite: 333 pass / 0 fail (was 327). Manual browser check still pending.
