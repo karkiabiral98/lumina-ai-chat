@@ -232,7 +232,7 @@ const chat = asyncHandler(async (req, res) => {
   }
 
   try {
-    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images });
+    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images, mode: data.mode || 'chat' });
     const { reply, reasoning, usage, providerName, model: usedModel, fallback } = await tryProviderChain(chain, messages, { model: effectiveModel });
 
     recordUsage(req, { providerName, model: usedModel, usage, status: 'ok' });
@@ -314,7 +314,7 @@ const stream = asyncHandler(async (req, res) => {
     const abort = new AbortController();
     req.on('close', () => abort.abort());
 
-    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images });
+    const messages = buildChatContext(data.messages, { searchResults: sources, fileNote: att.fileNote, images: att.images, mode: data.mode || 'chat' });
 
     let sentAny = false;
     let streamError = null;

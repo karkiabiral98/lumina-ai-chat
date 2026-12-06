@@ -5,6 +5,7 @@ const providers = require('../providers/index.js');
 const { getProviderForModel } = providers;
 const { buildSearchContext } = require('./searchService.js');
 const config = require('../config/index.js');
+const modePrompts = require('./modePrompts.js');
 const { formatTodayBs, formatTodayBsDevanagari } = require('../utils/nepaliDate.js');
 
 // Only these roles may come from the client/history. A client-supplied
@@ -63,12 +64,14 @@ function buildSystemPrompt() {
 //   images        - OpenAI-style image_url parts for the FINAL user message
 // All context goes into ONE system message at index 0 (some providers
 // reject several system messages or a system message that is not first).
-function buildChatContext(messages, { searchResults = [], fileNote = '', images = [] } = {}) {
+function buildChatContext(messages, { searchResults = [], fileNote = '', images = [], mode = 'chat' } = {}) {
   const list = (Array.isArray(messages) ? messages : [])
     .filter((m) => m && ALLOWED_ROLES.has(m.role))
     .map((m) => ({ role: m.role, content: m.content }));
 
-  const systemParts = [buildSystemPrompt()];
+  // Prepend mode-specific system prompt before the default system prompt
+  const modePrompt = modePrompts[mode] || modePrompts.chat;
+  const systemParts = [modePrompt, buildSystemPrompt()];
   if (searchResults && searchResults.length) {
     systemParts.push(buildSearchContext(searchResults));
   } else {

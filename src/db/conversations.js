@@ -10,6 +10,7 @@ function rowToConversation(row, messages = []) {
     titleAttempted: !!row.title_attempted,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    mode: row.mode,
     messages,
   };
 }
@@ -74,21 +75,21 @@ function getById(userId, id) {
   return rowToConversation(row, messages);
 }
 
-function create(userId) {
+function create(userId, mode = 'chat') {
   const now = Date.now();
   const info = db.prepare(
-    'INSERT INTO conversations (user_id, title, custom_title, created_at, updated_at) VALUES (?, \'New chat\', 0, ?, ?)'
-  ).run(userId, now, now);
+    'INSERT INTO conversations (user_id, title, custom_title, created_at, updated_at, mode) VALUES (?, \'New chat\', 0, ?, ?, ?)'
+  ).run(userId, now, now, mode);
   return getById(userId, Number(info.lastInsertRowid));
 }
 
-function createWithMessages(userId, title, messages) {
+function createWithMessages(userId, title, messages, mode = 'chat') {
   const now = Date.now();
   const safeTitle = (title || 'New chat').trim().slice(0, 48) || 'New chat';
   const custom = title && title !== safeTitle ? 1 : 0;
   const info = db.prepare(
-    'INSERT INTO conversations (user_id, title, custom_title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
-  ).run(userId, safeTitle, custom, now, now);
+    'INSERT INTO conversations (user_id, title, custom_title, created_at, updated_at, mode) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(userId, safeTitle, custom, now, now, mode);
   const convId = Number(info.lastInsertRowid);
   const ins = db.prepare(
     'INSERT INTO messages (conversation_id, role, content, reasoning, created_at) VALUES (?, ?, ?, ?, ?)'
@@ -174,6 +175,14 @@ function clearAll(userId) {
   return Number(info.changes);
 }
 
+// Set mode on a conversation. Ownership checked via WHERE user_id = ?.
+function setMode(userId, id, mode) {
+  const now = Date.now();
+  const info = db.prepare('UPDATE conversations SET mode = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(mode, now, id, userId);
+  if (Number(info.changes) === 0) return null;
+  return getById(userId, id);
+}
+
 // Bootstrap helper: migrate any pre-auth conversations (user_id NULL) to the
 // given user. Idempotent — only touches unowned rows. Returns count moved.
 function claimOrphanedConversations(userId) {
@@ -181,4 +190,4 @@ function claimOrphanedConversations(userId) {
   return Number(info.changes);
 }
 
-module.exports = { list, getById, create, createWithMessages, rename, remove, addMessage, deleteFromMessage, clearAll, claimOrphanedConversations, setAutoTitle };
+module.exports = { list, getById, create, createWithMessages, rename, remove, addMessage, deleteFromMessage, clearAll, claimOrphanedConversations, setAutoTitle, setMode };

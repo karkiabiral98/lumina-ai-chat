@@ -375,3 +375,11 @@ None — all 8 tasks complete.
 ## Demo account seed
 - Done: optional DEMO_EMAIL/DEMO_PASSWORD seed on startup (tests/demoSeed.test.js, 296 pass / 0 fail).
 - Next: set both vars on Render, verify login online; fix online Gemini 400 (model name).
+
+## MODE SYSTEM - EXACT ERROR MESSAGE ASSERTIONS (done 2026-12-06)
+- Updated tests/modeSystem.test.js: replaced 4 loose assert.ok(r.body.error) with exact error string assertions matching actual API responses.
+- POST /api/conversations invalid mode -> "Invalid mode. Must be one of: chat, tutor, quiz, flashcards, namglish" (manual check in conversationController.js:21).
+- PATCH /api/conversations/:id/mode invalid mode -> "Invalid option: expected one of "chat"|"tutor"|"quiz"|"flashcards"|"namglish"" (Zod parseMode enum error via schemas.js:7-9).
+- PATCH /api/conversations/:id/mode missing mode -> same Zod enum error (required field).
+- POST /api/chat invalid mode -> same Zod enum error (chatBody schema).
+- All 322 tests pass (npm test 3 identical runs); frontend mode selector NOT built (A2 = NOT DONE).

@@ -4,6 +4,10 @@ const conversationIdParam = z.object({
   id: z.coerce.number().int().positive(),
 });
 
+const parseMode = z.object({
+  mode: z.enum(['chat', 'tutor', 'quiz', 'flashcards', 'namglish']),
+});
+
 const renameBody = z.object({
   title: z.string().trim().min(1, 'Title cannot be empty').max(80),
 });
@@ -60,6 +64,7 @@ const chatBody = z.object({
   model: z.string().trim().min(1).max(120).optional(),
   search: z.boolean().optional().default(false),
   attachmentIds,
+  mode: z.enum(['chat', 'tutor', 'quiz', 'flashcards', 'namglish']).optional(),
 });
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(254);
@@ -105,4 +110,4 @@ function parse(schema, value) {
 
 module.exports = { conversationIdParam, renameBody, searchQuery, messageBody, messageCreateBody, importBody, chatMessages, chatBody,
   attachmentBody, attachmentIds,
-  registerBody, loginBody, changePasswordBody, deleteAccountBody, forgotBody, resetPasswordBody, updateMeBody, parse };
+  registerBody, loginBody, changePasswordBody, deleteAccountBody, forgotBody, resetPasswordBody, updateMeBody, parse, parseMode };

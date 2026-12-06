@@ -93,6 +93,7 @@ function migrate(db) {
       title       TEXT NOT NULL DEFAULT 'New chat',
       custom_title INTEGER NOT NULL DEFAULT 0,
       title_attempted INTEGER NOT NULL DEFAULT 0,
+      mode        TEXT NOT NULL DEFAULT 'chat' CHECK (mode IN ('chat', 'tutor', 'quiz', 'flashcards', 'namglish')),
       created_at  INTEGER NOT NULL,
       updated_at  INTEGER NOT NULL
     );
@@ -132,6 +133,10 @@ function migrate(db) {
   // fire at most one attempt per conversation without a second round-trip.
   if (!convCols.includes('title_attempted')) {
     db.exec('ALTER TABLE conversations ADD COLUMN title_attempted INTEGER NOT NULL DEFAULT 0');
+  }
+  // Mode system migration: add mode column with default 'chat'
+  if (!convCols.includes('mode')) {
+    db.exec("ALTER TABLE conversations ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat' CHECK (mode IN ('chat', 'tutor', 'quiz', 'flashcards', 'namglish'))");
   }
 }
 

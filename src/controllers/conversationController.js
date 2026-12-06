@@ -4,7 +4,8 @@
 const service = require('../services/conversationService');
 const attachments = require('../db/attachments');
 const autoTitleService = require('../services/autoTitleService');
-const { parse, conversationIdParam, renameBody, searchQuery, messageBody, messageCreateBody, importBody } = require('../validation/schemas');
+const modePrompts = require('../services/modePrompts');
+const { parse, conversationIdParam, renameBody, searchQuery, messageBody, messageCreateBody, importBody, parseMode } = require('../validation/schemas');
 const asyncHandler = require('../utils/asyncHandler');
 
 const list = asyncHandler(async (req, res) => {
@@ -14,7 +15,12 @@ const list = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  res.status(201).json({ conversation: service.create(req.user.id) });
+  const mode = req.body.mode || 'chat';
+  // Validate mode against allowlist
+  if (!modePrompts[mode]) {
+    return res.status(400).json({ error: 'Invalid mode. Must be one of: chat, tutor, quiz, flashcards, namglish' });
+  }
+  res.status(201).json({ conversation: service.create(req.user.id, mode) });
 });
 
 const get = asyncHandler(async (req, res) => {
@@ -91,6 +97,18 @@ const clearAll = asyncHandler(async (req, res) => {
   res.json({ ok: true, deleted });
 });
 
+// Set mode on existing conversation.
+const setMode = asyncHandler(async (req, res) => {
+  const { data: idData, error: idError } = parse(conversationIdParam, req.params);
+  if (idError) return res.status(400).json({ error: idError });
+  const { data: bodyData, error: bodyError } = parse(parseMode, req.body);
+  if (bodyError) return res.status(400).json({ error: bodyError });
+  const mode = bodyData.mode;
+  const conversation = service.setMode(req.user.id, idData.id, mode);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  res.json({ conversation });
+});
+
 const importLegacy = asyncHandler(async (req, res) => {
   const body = parse(importBody, req.body);
   if (body.error) return res.status(400).json({ error: body.error });
@@ -100,4 +118,4 @@ const importLegacy = asyncHandler(async (req, res) => {
   res.status(201).json({ conversation });
 });
 
-module.exports = { list, create, get, rename, remove, addMessage, truncateFrom, clearAll, importLegacy };
+module.exports = { list, create, get, rename, remove, addMessage, truncateFrom, clearAll, importLegacy, setMode };
