@@ -383,8 +383,10 @@ body {
   flex-shrink: 0;
 }
 .header-content { display: flex; align-items: center; gap: 8px; }
-.model-picker { display: inline-flex; align-items: center; }
-.model-select {
+.model-picker,
+.mode-picker { display: inline-flex; align-items: center; }
+.model-select,
+.mode-select {
   appearance: none;
   -webkit-appearance: none;
   height: 36px;
@@ -403,10 +405,13 @@ body {
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-.model-select:hover { background: var(--surface-hover); border-color: var(--border-strong); }
-.model-select:disabled { opacity: 0.6; cursor: not-allowed; }
-.model-select:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
-@media (max-width: 560px) { .model-select { max-width: 130px; } }
+.model-select:hover,
+.mode-select:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.model-select:disabled,
+.mode-select:disabled { opacity: 0.6; cursor: not-allowed; }
+.model-select:focus-visible,
+.mode-select:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
+@media (max-width: 560px) { .model-select, .mode-select { max-width: 130px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .header-title {
   font-family: var(--font-serif);
@@ -466,6 +471,7 @@ body {
    (.chat and .message pre/.message table already carry the same rules.) */
 .conversation-list,
 .model-select,
+.mode-select,
 #input,
 .reasoning-body,
 .modal-card {
@@ -474,6 +480,7 @@ body {
 }
 .conversation-list::-webkit-scrollbar,
 .model-select::-webkit-scrollbar,
+.mode-select::-webkit-scrollbar,
 #input::-webkit-scrollbar,
 .reasoning-body::-webkit-scrollbar,
 .modal-card::-webkit-scrollbar { width: 8px; height: 8px; }

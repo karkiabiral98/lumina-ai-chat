@@ -253,7 +253,10 @@ async function openConversation(id) {
     currentConv = null;
     clearCurrentId();
   }
-  if (currentConv) setCurrentId(currentConv.id);
+  if (currentConv) {
+    setCurrentId(currentConv.id);
+    updateModeSelect();
+  }
   return currentConv;
 }
 
@@ -272,6 +275,7 @@ async function ensureConversation() {
   const data = await api('/api/conversations', { method: 'POST' });
   currentConv = data.conversation;
   setCurrentId(currentConv.id);
+  updateModeSelect();
   return currentConv;
 }
 
@@ -735,6 +739,54 @@ function initModelSelect() {
     persistModelChoice();
     updateAttachHint();
   });
+}
+
+/* ===== Mode selection ===== */
+const MODE_OPTIONS = [
+  { value: 'chat', label: 'Chat' },
+  { value: 'tutor', label: 'Tutor' },
+  { value: 'quiz', label: 'Quiz' },
+  { value: 'flashcards', label: 'Flashcards' },
+  { value: 'namglish', label: 'Namglish' },
+];
+
+function loadModeSelect() {
+  const select = document.getElementById('mode-select');
+  if (!select) return;
+  select.innerHTML = '';
+  for (const m of MODE_OPTIONS) {
+    const opt = document.createElement('option');
+    opt.value = m.value;
+    opt.textContent = m.label;
+    select.appendChild(opt);
+  }
+}
+
+function initModeSelect() {
+  const select = document.getElementById('mode-select');
+  if (!select) return;
+  loadModeSelect();
+  select.addEventListener('change', async () => {
+    if (!currentConv || !currentConv.id) return;
+    const mode = select.value;
+    try {
+      const data = await api(`/api/conversations/${currentConv.id}/mode`, {
+        method: 'PATCH',
+        body: { mode }
+      });
+      currentConv = data.conversation;
+    } catch {
+      // Revert on error
+      select.value = currentConv.mode || 'chat';
+      showToast('Could not change mode');
+    }
+  });
+}
+
+function updateModeSelect() {
+  const select = document.getElementById('mode-select');
+  if (!select || !currentConv) return;
+  select.value = currentConv.mode || 'chat';
 }
 
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
@@ -1804,6 +1856,7 @@ async function init() {
   loadTheme();
   initSidebar();
   initModelSelect();
+  initModeSelect();
   initSearchToggle();
   initAttachmentComposer();
   try { await loadModels(); } catch { /* models are optional UI */ }
