@@ -7,20 +7,14 @@ It runs on a free-tier host, so the first load after the app has been idle may t
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![Dark theme, tutor mode](docs/screenshots/01-dark-tutor.png) | ![Light theme, chat mode](docs/screenshots/02-light-chat.png) |
-| *Dark theme in tutor mode* | *Light theme in chat mode* |
+![Dark theme](docs/screenshots/01-dark-tutor.png)
+*Dark theme*
 
-| | |
-|---|---|
-| ![Quiz mode](docs/screenshots/03-quiz.png) | ![Mode starter chips](docs/screenshots/04-mode-chips.png) |
-| *Quiz mode* | *Mode starter chips on an empty conversation* |
+![Light theme in chat mode](docs/screenshots/02-light-chat.png)
+*Light theme in chat mode*
 
-| | |
-|---|---|
-| ![Mobile layout at 390px](docs/screenshots/05-mobile-390.png) | ![Usage meter](docs/screenshots/06-usage-meter.png) |
-| *Mobile layout (390px wide)* | *Daily usage meter above the composer* |
+![Quiz mode](docs/screenshots/03-quiz.png)
+*Quiz mode*
 
 ## Features
 
