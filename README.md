@@ -27,6 +27,7 @@ It runs on a free-tier host, so the first load after the app has been idle may t
 - **Dark, light, and system themes** — applied before first paint (no flash of the wrong theme), remembered with your consent via cookies.
 - **File attachments** — attach up to 4 images, PDFs, or text files; text is read into context, and images are sent to vision-capable models only.
 - **Markdown and code rendering** — answers are rendered as GitHub-flavored Markdown with syntax-highlighted code blocks, sanitized against XSS before display.
+- **Math rendering** — LaTeX math in answers (`$...$` inline, `$$...$$` display) is rendered as accessible MathML by a locally served KaTeX build; code blocks and dollar amounts like `$5` are left untouched.
 - **Model picker with multi-provider fallback** — pick a specific model or "Lumina Auto", which tries a chain of providers and falls back automatically if one is unavailable.
 - **Optional web search** — a toggle asks the AI to ground its answer in web search results; off by default until a search key is configured.
 
@@ -47,7 +48,7 @@ Every control below is implemented in the named file and covered by the test sui
 | Single-use, SHA-256-hashed password-reset tokens (1-hour TTL, stored only as hashes) | `src/db/users.js` |
 | Upload checks — magic-byte sniffing (PNG/JPEG/GIF/WEBP/PDF), random 128-bit stored filenames, non-executable 0600 permissions, size caps | `src/services/uploadService.js` |
 
-`npm audit`: 0 vulnerabilities (checked 2026-12-07).
+`npm audit`: 1 critical vulnerability — cross-spawn 7.0.6 (command/argument injection on Windows when spawning batch files), transitive via `argon2 → cross-env` (checked 2026-12-07).
 
 ## Architecture
 
@@ -71,7 +72,7 @@ There are two entry points: `server.js` at the root starts the app, and `src/ser
 ## Tech stack
 
 - **Node.js** (built-in `node:sqlite`), Express 5, CommonJS
-- **Frontend:** plain HTML/CSS/JavaScript in `public/` — no framework, no build step. Markdown, sanitization, and code highlighting use locally served copies of marked, DOMPurify, and highlight.js.
+- **Frontend:** plain HTML/CSS/JavaScript in `public/` — no framework, no build step. Markdown, sanitization, code highlighting, and math rendering use locally served copies of marked, DOMPurify, highlight.js, and KaTeX.
 - **Database:** SQLite (WAL mode), zero config, stored under `data/`.
 
 ### Run it locally

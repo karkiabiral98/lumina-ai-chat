@@ -788,6 +788,21 @@ body {
   color: inherit;
 }
 
+/* P2: KaTeX math — MathML only, so no KaTeX CSS or web fonts are shipped.
+   Sensible size, centered display math, and horizontal scroll when an
+   equation is wider than the (390px) bubble. */
+.message .katex {
+  font-size: 1.1em;
+}
+.message span.katex > math[display="block"],
+.message .math-display-fallback {
+  display: block;
+  text-align: center;
+  margin: var(--space-3) auto;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 /* B6: code header row (inserted by enhanceCodeBlocks) */
 .code-header {
   display: flex;

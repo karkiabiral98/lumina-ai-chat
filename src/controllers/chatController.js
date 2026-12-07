@@ -348,7 +348,11 @@ const stream = asyncHandler(async (req, res) => {
       streamError = err;
     }
 
-    recordUsage(req, { providerName: usedProviderName || chain[0]?.providerName || 'unknown', model: usedModel || effectiveModel, status: streamError ? 'unavailable' : 'ok' });
+    // P4 fairness: a stream error after we already sent the user some text
+    // (e.g. their Stop button aborted the fetch) is still a delivered message —
+    // record it as 'ok' so it counts toward the daily limit. A total failure
+    // (no text ever sent) records 'unavailable' and does not burn quota.
+    recordUsage(req, { providerName: usedProviderName || chain[0]?.providerName || 'unknown', model: usedModel || effectiveModel, status: streamError ? (sentAny ? 'ok' : 'unavailable') : 'ok' });
 
     if (streamError) throw streamError;
 

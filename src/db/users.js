@@ -129,13 +129,19 @@ function insertUsage({ userId = null, provider, model, promptTokens = null, tota
 }
 
 function usageForUserSince(userId, sinceMs) {
-  return Number(db.prepare('SELECT COUNT(*) AS n FROM usage_records WHERE user_id = ? AND created_at >= ?').get(userId, sinceMs).n);
+  // P4 fairness: only successful sends (status='ok') count toward the daily
+  // limit. A fully-failed provider call ('unavailable') or a not-configured
+  // provider ('not_configured') must not burn the user's quota — the message
+  // they asked for never reached them. A user Stop that already streamed
+  // partial text is recorded as 'ok' by the controller, so it still counts.
+  return Number(db.prepare("SELECT COUNT(*) AS n FROM usage_records WHERE user_id = ? AND created_at >= ? AND status = 'ok'").get(userId, sinceMs).n);
 }
 
 // Get the oldest usage record still inside the rolling 24h window (created_at >= sinceMs).
 // Returns { oldestMs: number } or null if no records in the window.
+// P4: restricted to 'ok' rows so a failed send never shifts the 429 window.
 function usageOldestInWindow(userId, sinceMs) {
-  const row = db.prepare('SELECT MIN(created_at) AS oldestMs FROM usage_records WHERE user_id = ? AND created_at >= ?').get(userId, sinceMs);
+  const row = db.prepare("SELECT MIN(created_at) AS oldestMs FROM usage_records WHERE user_id = ? AND created_at >= ? AND status = 'ok'").get(userId, sinceMs);
   return row && row.oldestMs != null ? { oldestMs: row.oldestMs } : null;
 }
 

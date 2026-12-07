@@ -612,17 +612,143 @@ function renderSidebar() {
   }
 }
 
-/* ===== Markdown rendering (marked -> DOMPurify -> highlight.js) ===== */
-// DOMPurify sanitizes the parsed HTML to prevent XSS attacks by stripping malicious tags (like <script> or event handlers).
-// Marked parses Markdown into HTML safely before DOMPurify cleans it, and highlight.js syntax-highlights code blocks.
-function renderMarkdown(text) {
-  if (window.marked) {
-    const raw = marked.parse(text, { gfm: true, breaks: true });
-    return window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+/* ===== Markdown rendering (marked -> DOMPurify -> highlight.js, with KaTeX math) =====
+   Math is extracted from the raw text BEFORE marked runs and replaced with inert
+   placeholders, so the sanitizer never sees raw LaTeX. After DOMPurify cleans
+   the marked output, the placeholders are swapped back for KaTeX MathML
+   (output:'mathml' — no web fonts, no KaTeX CSS, no inline styles, so the CSP
+   'self' policy stays intact). */
+
+// Inert placeholder tokens that marked/DOMPurify pass through untouched.
+const MATH_PLACEHOLDER = (i) => 'LUMINA_MATH' + i + 'END';
+
+// Render one TeX string to sanitized MathML. Falls back to the escaped source
+// text when KaTeX is missing or reports a parse error, and strips the raw-TeX
+// <annotation> element (without KaTeX's CSS it would echo the source TeX —
+// including \href/\url attempts — straight into the DOM).
+function renderMathTex(tex, display) {
+  if (window.katex) {
+    try {
+      const out = window.katex.renderToString(String(tex), {
+        output: 'mathml',
+        throwOnError: false,
+        strict: 'ignore',
+        trust: false,
+        displayMode: !!display,
+      });
+      if (out && out.indexOf('katex-error') === -1) {
+        return out.replace(/<annotation[\s\S]*?<\/annotation>/g, '');
+      }
+    } catch (e) { /* KaTeX threw: fall back to the original text below */ }
   }
-  const esc = String(text)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return esc.replace(/\n/g, '<br>');
+  const esc = String(tex).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return display
+    ? '<div class="math-display-fallback">' + esc + '</div>'
+    : esc;
+}
+
+// Extract math from raw markdown. Returns { text, parts } where each math span
+// is replaced by MATH_PLACEHOLDER(idx) and parts[idx] = { tex, display }.
+//  - Fenced code (```/~~~) and inline code (`...`) are copied verbatim — math
+//    delimiters inside code are never touched.
+//  - $$...$$ and \[...\] are display math; \(...\) and $...$ are inline.
+//  - Inline $ is price-safe: the opening $ must be followed by a non-space; the
+//    closing $ must be preceded by a non-space and NOT followed by a digit, so
+//    "costs $5 and $10" stays text.
+//  - Unclosed delimiters stay raw.
+function extractMath(source) {
+  const text = String(source == null ? '' : source);
+  const parts = [];
+  let out = '';
+  let i = 0;
+  const n = text.length;
+  const isSpace = (c) => c === ' ' || c === '\t' || c === '\n';
+  const isDigit = (c) => c >= '0' && c <= '9';
+  const push = (tex, display) => {
+    parts.push({ tex, display });
+    return MATH_PLACEHOLDER(parts.length - 1);
+  };
+
+  while (i < n) {
+    const ch = text[i];
+
+    // Fenced code block — copy the whole block verbatim.
+    if ((ch === '`' && text[i + 1] === '`' && text[i + 2] === '`') ||
+        (ch === '~' && text[i + 1] === '~' && text[i + 2] === '~')) {
+      const fence = ch + text[i + 1] + text[i + 2];
+      const close = text.indexOf(fence, i + 3);
+      if (close !== -1) { out += text.slice(i, close + 3); i = close + 3; continue; }
+      out += text.slice(i); break; // unclosed fence: rest is code
+    }
+
+    // Inline code span — copy verbatim.
+    if (ch === '`') {
+      const m = /^`[^`\n]*`/.exec(text.slice(i));
+      if (m) { out += m[0]; i += m[0].length; continue; }
+      out += ch; i += 1; continue;
+    }
+
+    // Display: $$ ... $$
+    if (ch === '$' && text[i + 1] === '$') {
+      const close = text.indexOf('$$', i + 2);
+      if (close !== -1) { out += push(text.slice(i + 2, close), true); i = close + 2; continue; }
+      out += ch; i += 1; continue; // unclosed $$ — stay raw
+    }
+
+    // Inline: $ ... $  (price-safe)
+    if (ch === '$') {
+      if (isSpace(text[i + 1])) { out += ch; i += 1; continue; } // "$ " is not math
+      let close = -1;
+      for (let j = i + 1; j < n; j++) {
+        const cj = text[j];
+        if (cj === '\n' || cj === '\r') break; // inline math stays on one line
+        if (cj !== '$') continue;
+        if (!isSpace(text[j - 1]) && !isDigit(text[j + 1])) { close = j; break; }
+      }
+      if (close !== -1) { out += push(text.slice(i + 1, close), false); i = close + 1; continue; }
+      out += ch; i += 1; continue; // no valid closing $ — stay raw
+    }
+
+    // \[ ... \] (display) and \( ... \) (inline)
+    if (ch === '\\') {
+      const next = text[i + 1];
+      if (next === '[' || next === '(') {
+        const closeSeq = next === '[' ? '\\]' : '\\)';
+        const close = text.indexOf(closeSeq, i + 2);
+        if (close !== -1) {
+          out += push(text.slice(i + 2, close), next === '[');
+          i = close + 2; continue;
+        }
+      }
+      out += ch; i += 1; continue; // other escapes — verbatim
+    }
+
+    out += ch; i += 1;
+  }
+
+  return { text: out, parts };
+}
+
+// Swap the placeholders in sanitized HTML back for the rendered math.
+function restoreMath(html, parts) {
+  let out = String(html == null ? '' : html);
+  (parts || []).forEach((p, idx) => {
+    out = out.split(MATH_PLACEHOLDER(idx)).join(renderMathTex(p.tex, p.display));
+  });
+  return out;
+}
+
+function renderMarkdown(text) {
+  const extracted = extractMath(text);
+  const parts = extracted.parts;
+  const masked = extracted.text;
+  if (window.marked) {
+    const raw = marked.parse(masked, { gfm: true, breaks: true });
+    const clean = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+    return restoreMath(clean, parts);
+  }
+  const esc = String(masked).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return restoreMath(esc.replace(/\n/g, '<br>'), parts);
 }
 function enhanceCodeBlocks(container) {
   container.querySelectorAll('pre').forEach(pre => {
@@ -1152,6 +1278,27 @@ function searchActive() {
   return webSearchEnabled && searchToggle && searchToggle.getAttribute('aria-pressed') === 'true';
 }
 
+// P3: honest stream-failure messages. A network rejection (fetch threw, or a
+// thrown Error with no numeric status) is "server not reachable"; a 5xx from
+// the server is "our side"; a 429 keeps the daily-limit message; anything else
+// (4xx) passes through the server's own message.
+function streamFailureMessage(err) {
+  const status = err && Number(err.status);
+  if (!Number.isFinite(status) || status < 400) {
+    // No server status => the request never got a real HTTP answer (fetch
+    // rejected, offline, DNS). Same wording sendMessage already uses.
+    return 'Could not reach the server. Is it running?';
+  }
+  if (status === 429) {
+    return (err && err.message) || 'Daily message limit reached. Please try again later.';
+  }
+  if (status >= 500 && status <= 599) {
+    return 'Something went wrong on our side. Please try again.';
+  }
+  // Other server status (e.g. 400): trust the message the server returned.
+  return (err && err.message) || 'Something went wrong. Please try again.';
+}
+
 async function streamChat(messages, handlers, signal, attachmentIds) {
   const onDelta = handlers.onDelta || (() => {});
   const onReasoning = handlers.onReasoning || (() => {});
@@ -1488,7 +1635,7 @@ async function runAssistant(messages, attachmentIds) {
       const errDiv = document.createElement('div');
       errDiv.className = 'error-bubble';
       errDiv.setAttribute('role', 'alert');
-      errDiv.textContent = err.message || 'Something went wrong. Please try again.';
+      errDiv.textContent = streamFailureMessage(err);
       const retry = document.createElement('button');
       retry.className = 'retry-btn';
       retry.type = 'button';

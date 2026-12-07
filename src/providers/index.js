@@ -74,10 +74,12 @@ async function listModels() {
     // The concrete model id we actually wire requests to: the provider's own
     // configured model, else GEMINI_MODEL, else the shared AI_MODEL, else unknown.
     const wireModel = (provider && provider.model) || process.env.GEMINI_MODEL || config.providerModel || 'unknown';
-    // Label/vision come from a static catalog entry that matches this provider
-    // and model id, so the UI still shows a friendly name; fall back to the id.
+    // P3: the label must describe the model we ACTUALLY wire requests to.
+    // Only a catalog entry whose id EXACTLY matches wireModel may supply a
+    // friendly label; otherwise show the raw configured id. (Previously a
+    // provider-only fallback could label "gemini-2.0-flash" while
+    // GEMINI_MODEL pointed at a different model.)
     const catalogEntry = MODEL_CATALOG.find(m => m.provider === providerName && m.id === wireModel)
-      || MODEL_CATALOG.find(m => m.provider === providerName)
       || null;
     const label = catalogEntry ? catalogEntry.label : wireModel;
     const vision = catalogEntry ? !!catalogEntry.vision : false;

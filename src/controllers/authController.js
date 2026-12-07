@@ -174,7 +174,8 @@ const forgotPassword = asyncHandler(async (req, res) => {
       console.log(`[auth] Password reset link for ${row.email}: ${link}`);
     } else {
       // No mail transport is configured yet (see README). Do not print secrets to logs.
-      console.log(`[auth] Password reset requested for ${row.email}; mail delivery not configured.`);
+      // P4 privacy: production logs carry no user PII — never the email.
+      console.log('[auth] Password reset requested; mail delivery not configured.');
     }
     insertAudit({ actorUserId: row.id, action: 'password.reset.request', detail: 'reset token issued' });
   }
