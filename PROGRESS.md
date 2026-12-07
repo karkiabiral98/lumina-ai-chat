@@ -393,3 +393,8 @@ None — all 8 tasks complete.
 - public/script.js: MODE_CHIPS (Quiz me on... -> quiz, Explain simply... -> namglish, Make flashcards for... -> flashcards) rendered only in renderEmptyState (new chat); applyModeChip(label) sets pendingMode + syncs #mode-select + prefills #input + autoGrow + focus, never sends/streams; chat click handler routes [data-mode-chip] to applyModeChip.
 - public/style.css: .mode-chips/.mode-chip tokens-only (both themes), flex-wrap for 390px, 40px tap target, visible focus ring via --focus-ring-width/--focus-ring-color, column layout under 420px; respects the global prefers-reduced-motion rule.
 - tests/modeChips.test.js (new, 9 jsdom tests): 3 chips on empty chat; click each chip sets pendingMode/select/prefill/focus; no send/stream/create; hidden when a conversation is open; buttons have accessible names; modeChipPlan pure-helper mappings.
+
+## PUBLIC REPO PREP (2026-12-07)
+- P1: replaced YOUR-DOMAIN.example with https://lumina-ai-chat-1.onrender.com in 9 public files + src/config/index.js SITE_URL default + tests/pages.test.js expected canonicals; sitemap.xml XML declaration intact; npm test 342/0.
+- P2: DEPLOY.md fully rewritten in English (env table with defaults, Render steps, free-plan limits, demo account, HTTPS_VERIFIED, key rotation); CJK scan of DEPLOY.md returns 0 matches.
+- P3/P4: secret scan (tree + history) found no real keys (only redaction regexes, fake test fixtures, doc grep examples); .env and data/ git-ignored and never committed; no LICENSE file; .gitignore already covers .tmp-test/, data/, Automated-Video-Generator/ — no additions needed.

@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /api/
 
-Sitemap: https://YOUR-DOMAIN.example/sitemap.xml
+Sitemap: https://lumina-ai-chat-1.onrender.com/sitemap.xml

@@ -37,12 +37,12 @@ function parse(html) {
 // The 6 clean-URL pages: canonical must point at the (intentionally
 // placeholder) production domain.
 const pages = [
-  { url: '/login', canonical: 'https://YOUR-DOMAIN.example/login' },
-  { url: '/register', canonical: 'https://YOUR-DOMAIN.example/register' },
-  { url: '/forgot-password', canonical: 'https://YOUR-DOMAIN.example/forgot-password' },
-  { url: '/reset-password', canonical: 'https://YOUR-DOMAIN.example/reset-password' },
-  { url: '/privacy-policy', canonical: 'https://YOUR-DOMAIN.example/privacy-policy' },
-  { url: '/terms-and-conditions', canonical: 'https://YOUR-DOMAIN.example/terms-and-conditions' },
+  { url: '/login', canonical: 'https://lumina-ai-chat-1.onrender.com/login' },
+  { url: '/register', canonical: 'https://lumina-ai-chat-1.onrender.com/register' },
+  { url: '/forgot-password', canonical: 'https://lumina-ai-chat-1.onrender.com/forgot-password' },
+  { url: '/reset-password', canonical: 'https://lumina-ai-chat-1.onrender.com/reset-password' },
+  { url: '/privacy-policy', canonical: 'https://lumina-ai-chat-1.onrender.com/privacy-policy' },
+  { url: '/terms-and-conditions', canonical: 'https://lumina-ai-chat-1.onrender.com/terms-and-conditions' },
 ];
 
 describe('P4: non-chat page correctness', () => {
@@ -87,7 +87,7 @@ describe('P4: non-chat page correctness', () => {
           `${url}: must not reference googleapis/gstatic`);
         // Only resources that actually LOAD must be self-hosted: <script src>
         // and <link rel="stylesheet">. A <link rel="canonical"> is a
-        // declarative URL (the intentional YOUR-DOMAIN.example placeholder),
+        // declarative URL (the intentional lumina-ai-chat-1.onrender.com placeholder),
         // not a fetched resource, so it is excluded here.
         const scripts = [...doc.querySelectorAll('script[src]')].map(s => s.src);
         const stylesheets = [...doc.querySelectorAll('link[rel="stylesheet"]')]

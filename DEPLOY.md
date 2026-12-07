@@ -1,197 +1,139 @@
-# Lumina 部署指南 (DEPLOY.md)
+# Lumina Deployment Guide
 
-本文档说明如何在 Render 等云平台上部署 Lumina AI 聊天应用。
+This document explains how to deploy the Lumina AI chat app to Render (or any similar Node.js platform). No secrets are stored in this file or in the repository — all keys are provided at deploy time as environment variables.
 
-## 前置要求
+## Prerequisites
 
-- Node.js 18+（推荐 LTS）
-- 一个 Groq API Key（或任意 OpenAI 兼容 provider key）
+- Node.js 18 or newer (LTS recommended) for local development
+- A GitHub account with this repository pushed to it
+- One AI provider API key (for example a Groq key from https://console.groq.com, or any OpenAI-compatible provider key)
 
-## 环境变量清单
+## Local Setup
 
-以下所有变量均通过 `.env` 文件传入，**不要**提交到版本库。
+1. Clone the repository and enter the folder.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env` and fill in the values you need. The only value that must be filled in is the provider key (for example `GROQ_API_KEY`); everything else has a default.
+4. Run `npm start` — the app is served on `http://localhost:3000`.
+5. Run `npm test` to check the test suite.
 
-### 必需变量
+The `.env` file is git-ignored. Never commit it.
 
-| 变量名 | 示例值 | 说明 |
-|--------|--------|------|
-| `GROQ_API_KEY` | `gsk_xxx…` | Groq API Key，从 [console.groq.com](https://console.groq.com) 获取。也可用 `AI_API_KEY` 替代，两者选其一即可。 |
-| `NODE_ENV` | `production` | 设为 `production` 以启用 HSTS / HTTPS 重定向。本地开发时留空即可。 |
+## Environment Variables
 
-### 网络相关
+All variables are read from the environment (a `.env` file locally, the platform's Environment tab on Render). Defaults below are the values the app uses when a variable is not set.
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `PORT` | `3000` | 服务监听端口。**云平台（Render 等）会从运行时注入此变量**，通常无需手动设置。 |
-| `TRUST_PROXY` | `0` | 设为 `1` 表示在反向代理后面运行（如 Render）。开启后绑定地址变为 `0.0.0.0`，rate limit 使用真实客户端 IP。生产环境必须设 `1`。 |
-| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001` | CORS 白名单，逗号分隔。生产环境替换为你的域名，例如 `https://lumina.example.com`。 |
+### Required
 
-### 站点信息
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `GROQ_API_KEY` | *(none — required)* | Groq API key, server-side only. Never put it in frontend code. |
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `SITE_URL` | `https://YOUR-DOMAIN.example` | 站点主域名，驱动 sitemap、robots.txt 中的 canonical URL。部署时请替换为你自己的域名。 |
-| `HTTPS_VERIFIED` | *(unset)* | **仅在 TLS/HTTPS 已在代理层验证通过后才设为 `true`**。设为后响应头会携带 HSTS Strict-Transport-Security。未验证前勿设，否则浏览器会拒绝所有 HTTP 访问。 |
+`AI_API_KEY` can be used instead of `GROQ_API_KEY` (either one is enough).
 
-### AI Provider 配置
+### Core
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `AI_PROVIDER` | `groq` | 选用的 provider 模块名：`groq` / `router` / `openrouter` / `gemini`。默认 groq，无需额外 Key 即可工作。 |
-| `AI_PROVIDER_URL` | `https://api.groq.com/openai/v1/chat/completions` | Provider 的 API 端点。 |
-| `AI_MODEL` | `openai/gpt-oss-120b` | 默认模型 ID。 |
-| `AI_TEMPERATURE` | `0.3` | 生成温度，范围 0–1。 |
-| `AI_MAX_TOKENS` | *(unset)* | 最大输出 token 数，unset 时使用 provider 默认。 |
-| `ROUTER_API_KEY` | *(unset)* | FreeLLMAPI 路由 Key。不设则 router provider 不可用。 |
-| `ROUTER_BASE_URL` | `https://api.freellmapi.com/v1/chat/completions` | Router 基础 URL。 |
-| `ROUTER_MODEL` | `auto` | Router 默认模型。 |
-| `OPENROUTER_API_KEY` | *(unset)* | OpenRouter Key，不设则该 provider 不可用。 |
-| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1/chat/completions` | OpenRouter 端点。 |
-| `OPENROUTER_MODEL` | `openrouter/free` | OpenRouter 默认模型。 |
-| `GEMINI_API_KEY` | *(unset)* | Gemini Key，不设则该 provider 不可用。 |
-| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Gemini 端点。 |
-| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini 默认模型。 |
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `PORT` | `3000` | Port the server listens on. Render injects this automatically. |
+| `TRUST_PROXY` | `0` | Set to `1` in production behind a reverse proxy (Render requires this): the app then binds to `0.0.0.0` and rate limiting sees the real client IP. |
+| `NODE_ENV` | *(unset)* | Set to `production` to enable the HTTP-to-HTTPS redirect and HSTS (only meaningful if TLS is terminated at your proxy). Leave unset for local development. |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001` | Comma-separated CORS allowlist. In production, set it to your site's origin, for example `https://lumina-ai-chat-1.onrender.com`. |
+| `SITE_URL` | `https://lumina-ai-chat-1.onrender.com` | Canonical/OG/sitemap base URL used by the server. The static files in `public/` already carry the production domain, so this variable is normally only needed if you deploy to a different domain. |
 
-### Security & Quotas
+### AI Provider
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `RATE_LIMIT` | `30` | Maximum requests per IP per minute. Prevents abuse. |
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `AI_PROVIDER` | `groq` | Which provider module runs AI calls: `groq` / `router` / `openrouter` / `gemini`. |
+| `AI_PROVIDER_URL` | `https://api.groq.com/openai/v1/chat/completions` | Provider API endpoint. |
+| `AI_MODEL` | `openai/gpt-oss-120b` | Default model ID. |
+| `AI_TEMPERATURE` | `0.3` | Generation temperature, 0–1. |
+| `AI_MAX_TOKENS` | *(unset)* | Max output tokens; unset uses the provider default. |
+| `ROUTER_API_KEY` | *(unset)* | FreeLLMAPI router key; the `router` provider is disabled without it. |
+| `ROUTER_BASE_URL` | `https://api.freellmapi.com/v1/chat/completions` | Router base URL. |
+| `ROUTER_MODEL` | `auto` | Router default model. |
+| `OPENROUTER_API_KEY` | *(unset)* | OpenRouter key; provider disabled without it. |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1/chat/completions` | OpenRouter endpoint. |
+| `OPENROUTER_MODEL` | `openrouter/free` | OpenRouter default model. |
+| `GEMINI_API_KEY` | *(unset)* | Gemini key; provider disabled without it. |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Gemini endpoint. |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini default model. |
+
+### Security and Quotas
+
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `RATE_LIMIT` | `30` | Max chat API requests per IP per minute. |
 | `SESSION_TTL_MS` | `2592000000` (30 days) | Session lifetime in milliseconds. |
-| `MAX_USERS` | *(unset → Infinity)* | Total user registration cap. Set to positive integer to enable cap; unset, empty string, or "0" means off (unlimited). |
-| `DAILY_MESSAGE_LIMIT` | *(unset → Infinity)* | Per-user daily message cap to prevent infinite API usage. Set to positive integer to enable; unset, empty string, or "0" means off (unlimited). |
-| `DEMO_EMAIL`, `DEMO_PASSWORD` | *(unset)* | Optional demo account. If both set, creates that user on server start (if not exists). Demo account does NOT count toward MAX_USERS cap; can login even when cap reached. Password must be >= 8 chars. If skipped (password too short or user exists) only logs warning — never logs actual credentials. Do not set to enable this feature. |
+| `MAX_USERS` | *(unset = unlimited)* | Total registration cap. Set a positive integer to enable; unset, empty, or `0` means off. The demo account does not count toward this cap. |
+| `DAILY_MESSAGE_LIMIT` | *(unset = unlimited)* | Per-user daily message cap. Set a positive integer to enable. |
+| `DEMO_EMAIL` | *(unset)* | Demo account email. See "Demo Account" below. |
+| `DEMO_PASSWORD` | *(unset)* | Demo account password. Must be at least 8 characters. |
+| `HTTPS_VERIFIED` | *(unset)* | Set to `true` ONLY after you have verified that TLS/HTTPS works at your proxy/platform. When set, responses carry the HSTS header (`Strict-Transport-Security`), which makes browsers refuse plain HTTP for a while — do not set it before HTTPS is proven working. |
 
-### 搜索功能 (可选)
+### Optional Features
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `SEARCH_PROVIDER` | `tavily` | 搜索引擎：`tavily` 或 `brave`。不配置 key 时搜索开关自动隐藏。 |
-| `SEARCH_API_KEY` | *(unset)* | 搜索引擎 API Key。 |
-| `SEARCH_MAX_RESULTS` | `5` | 搜索返回结果数量上限（1–10）。 |
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `SEARCH_PROVIDER` | `tavily` | Web search provider: `tavily` or `brave`. Search is hidden in the UI without a key. |
+| `SEARCH_API_KEY` | *(unset)* | Search API key; without it the search toggle is disabled and the UI says why. |
+| `SEARCH_MAX_RESULTS` | `5` | Max search results per request (1–10). |
+| `AUTO_TITLE_AI` | `1` | AI auto-title for new conversations; set to `0` to skip the provider call (titles fall back to a cleaned first message). |
+| `UPLOAD_DIR` | `./data/uploads` | Where uploaded files are stored (git-ignored). |
+| `UPLOAD_MAX_BYTES` | `4194304` (4 MB) | Max decoded bytes per uploaded file. |
+| `UPLOAD_MAX_TEXT_CHARS` | `16000` | Max characters for text-type uploads. |
+| `DB_PATH` | `./data/lumina.db` | SQLite database file. On Render this lives on the ephemeral disk — see "Free Plan Limits". |
 
-### 上传功能 (可选)
+## Render Deployment Steps
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `UPLOAD_DIR` | `./data/uploads` | 附件存储目录（绝对路径或相对于项目根目录）。 |
-| `UPLOAD_MAX_BYTES` | `4194304` (4 MB) | 单个附件解码后最大字节数。 |
-| `UPLOAD_MAX_TEXT_CHARS` | `16000` | 文本类附件最大字符数。 |
+1. **Push the repo to GitHub** and open the [Render dashboard](https://dashboard.render.com/) → New → **Web Service** → connect your repository.
+2. **Basic settings:**
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Runtime: Node
+   - Instance Type: Free (single instance)
+   - Region: **use a US region** — see the region note below.
+3. **Environment variables:** Service → Environment tab. Required minimum:
+   ```
+   NODE_ENV=production
+   TRUST_PROXY=1
+   GROQ_API_KEY=<your key>
+   SITE_URL=<your site origin>
+   ALLOWED_ORIGINS=<your site origin>
+   ```
+   Add optional variables (search key, demo account, `HTTPS_VERIFIED`, ...) only when you want that feature.
+4. **Deploy**, then open the live URL in a browser and check: the page loads, you can register/login, and a chat request streams an answer.
+5. **After HTTPS works**, set `HTTPS_VERIFIED=true` and redeploy. This turns on HSTS.
 
-### 数据库 (可选)
+### Region note
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `DB_PATH` | `./data/lumina.db` | SQLite 数据库文件路径。测试环境建议设为 `:memory:`。 |
+Some Render regions cannot reach certain AI provider APIs (or the provider blocks traffic from those regions). If chat requests fail with provider/timeout errors, redeploy in a **US region** (Oregon or Central US). The currently live instance runs on `https://lumina-ai-chat-1.onrender.com`.
 
----
+## Free Plan Limits
 
-## Render 部署步骤
+| Limit | What it means for you |
+|-------|----------------------|
+| **Sleep** | Free instances sleep after about 15 minutes of inactivity. The first request after a sleep takes several extra seconds to boot. This is normal, not an error. |
+| **Ephemeral disk** | The filesystem is wiped on every deploy and daily restart. Anything stored on disk (the SQLite database at `data/lumina.db`, uploaded files) is lost on each deploy/restart. For persistent data, attach an external database or object storage; do not rely on the local disk. |
+| **SMTP blocked** | Outbound SMTP (port 587) is blocked on free Render. Email-sending features cannot work on the free plan; use a transactional email service if you need email. |
+| **Daily reboot** | Free instances are rebooted once a day; combined with ephemeral disk, this also resets disk state. |
 
-### 0. 替换 YOUR-DOMAIN.example 占位符
+## Demo Account
 
-部署前，把 `YOUR-DOMAIN.example` 换成你真实的域名。搜索命令：
+If both `DEMO_EMAIL` and `DEMO_PASSWORD` are set, the server creates that user on startup if it does not already exist. The demo account does not count toward the `MAX_USERS` cap and can log in even when the cap is reached. The password must be at least 8 characters; if the seed is skipped, the server logs a warning only — it never logs credentials.
 
-```bash
-grep -rln "YOUR-DOMAIN.example" public/
-```
+For a public repo demo, set a password that is a throwaway value you control, and **rotate it** (change the variable and redeploy) if you ever share the live URL publicly.
 
-结果（9 个文件）必须全部替换：
+## Rotating Provider Keys
 
-| 文件 |
-|------|
-| `public/forgot-password.html` |
-| `public/index.html` |
-| `public/login.html` |
-| `public/privacy-policy.html` |
-| `public/register.html` |
-| `public/reset-password.html` |
-| `public/robots.txt` |
-| `public/sitemap.xml` |
-| `public/terms-and-conditions.html` |
+1. In your provider's console (for Groq: https://console.groq.com → API Keys), **revoke/rotate** the old key and create a new one.
+2. Update the Render service: Environment tab → change `GROQ_API_KEY` (and the relevant variable for other providers) → the service redeploys automatically.
+3. Do not commit keys anywhere. `.env` is git-ignored; if a key ever leaked into git history, rotate it first, then clean the history (this was checked for this repo — see the secret scan report).
 
-> **注意**：`SITE_URL` 环境变量不会自动注入 HTML，所以**部署之前**必须手动 grep + sed 替换。
+## Verification Checklist
 
----
-
-### 1. 创建新 Service
-
-在 [Render Dashboard](https://dashboard.render.com/) → 新建 `Web Service` → 连接你的 GitHub 仓库。
-
-### 2. 基本配置
-
-```
-Build Command:  npm install
-Start Command:  npm start
-Runtime:        Node
-Region:         按需选择（亚洲可用 Tokyo / Singapore）
-Instance Type:  Free（免费方案支持单副本，每日自动重启一次）
-```
-
-### 3. 设置环境变量
-
-进入 Service → Environment 标签 → 添加以下变量（必填项）：
-
-```
-NODE_ENV=production
-TRUST_PROXY=1
-GROQ_API_KEY=<你的Groq密钥>
-SITE_URL=https://你的域名.example
-ALLOWED_ORIGINS=https://你的域名.example
-```
-
-如需注册用户数限制：
-```
-MAX_USERS=100
-```
-
-如需限制单日消息量：
-```
-DAILY_MESSAGE_LIMIT=50
-```
-
-### 4. 确认健康检查
-
-URL: `/healthz`（框架会自动检测该端点是否返回 200）。
-
-### 5. 推送代码
-
-```bash
-git add -A
-git commit -m "feat: deploy to render with env config"
-git push origin main   # 或 master
-```
-
-Git push 触发 Render 构建；关注 Deploy Logs 查看启动状态。
-
----
-
-## 手动校验清单
-
-部署完成后执行以下检查：
-
-| 检查项 | 命令 / 操作 | 预期结果 |
-|--------|------------|----------|
-| 健康检查 | `curl https://你的域名/healthz` | `{"ok":true}` |
-| 模型列表 | `curl https://你的域名/api/models` | 返回包含 `auto` + 可用 provider 模型的 JSON |
-| 注册接口 | `curl -X POST .../api/auth/register` | 201 或合理的业务错误 |
-| Chat 接口 | `curl -X POST .../api/chat/stream` (带 session cookie) | SSE 流式响应 |
-| CSP 检查 | 浏览器 DevTools → Network 面板查看响应头 | 无 `script-src 'unsafe-inline'` / `unsafe-eval` |
-| CORS 检查 | 从不同域名发起 XHR | 仅白名单域名返回正确 Access-Control-Allow-Origin |
-| HTTPS | 浏览器地址栏锁图标 | 显示 HTTPS，无混合内容警告 |
-
----
-
-## 常见问题
-
-**Q: 部署后 Chat 报 503「AI service not configured」**
-→ 检查 `AI_API_KEY` 或 `GROQ_API_KEY` 是否正确注入到环境变量。
-
-**Q: 部署后 CORS 报错**
-→ 确保 `ALLOWED_ORIGINS` 包含你调用的前端域名（不含末尾斜杠）。
-
-**Q: 注册被 429 拦截**
-→ 说明已配置 `MAX_USERS` 且当前用户数已达上限；联系管理员调大配额或清理过期账号。
-
-**Q: 聊天被 429 拦截提示「Daily message limit reached」**
-→ 说明已配置 `DAILY_MESSAGE_LIMIT` 且当日用量已达上限；24 小时后自动恢复。
+- [ ] `npm test` passes locally
+- [ ] Live URL loads, login/registration works
+- [ ] A chat message streams a provider answer
+- [ ] If `HTTPS_VERIFIED=true` is set, HSTS header is present in the response
+- [ ] `ALLOWED_ORIGINS` matches your production origin exactly

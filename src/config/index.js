@@ -10,7 +10,7 @@ const isProd = process.env.NODE_ENV === 'production';
 
 // SITE_URL drives canonical URLs, sitemap, and robots.txt in production.
 // Set this to your production domain (e.g. https://example.com) before deploying.
-const siteUrl = process.env.SITE_URL || 'https://YOUR-DOMAIN.example';
+const siteUrl = process.env.SITE_URL || 'https://lumina-ai-chat-1.onrender.com';
 
 const dbPath = process.env.DB_PATH || path.join(__dirname, '..', '..', 'data', 'lumina.db');
 
