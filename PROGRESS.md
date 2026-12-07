@@ -387,3 +387,9 @@ None — all 8 tasks complete.
 ## MODE SELECTOR BEHAVIOR - frontend fix (done 2026-12-06)
 - public/script.js: on PATCH fail revert select + toast (textContent only); empty new chat remembers mode (pendingMode, no localStorage) and posts it on create; streamChat sends payload.mode; select disabled during streaming, re-enabled in runAssistant finally (success/stop/error).
 - Added tests/modeSelectorBehavior.test.js (6 jsdom tests). Full suite: 333 pass / 0 fail (was 327). Manual browser check still pending.
+
+## MODE STARTER CHIPS - A2 now DONE (2026-12-07)
+- A2 is now DONE: mode selector built (select + pendingMode, no localStorage), PATCH-fail revert + toast, disable-while-streaming, and empty-state starter chips. The older "frontend mode selector NOT built (A2 = NOT DONE)" line above is OUTDATED — A2 is DONE.
+- public/script.js: MODE_CHIPS (Quiz me on... -> quiz, Explain simply... -> namglish, Make flashcards for... -> flashcards) rendered only in renderEmptyState (new chat); applyModeChip(label) sets pendingMode + syncs #mode-select + prefills #input + autoGrow + focus, never sends/streams; chat click handler routes [data-mode-chip] to applyModeChip.
+- public/style.css: .mode-chips/.mode-chip tokens-only (both themes), flex-wrap for 390px, 40px tap target, visible focus ring via --focus-ring-width/--focus-ring-color, column layout under 420px; respects the global prefers-reduced-motion rule.
+- tests/modeChips.test.js (new, 9 jsdom tests): 3 chips on empty chat; click each chip sets pendingMode/select/prefill/focus; no send/stream/create; hidden when a conversation is open; buttons have accessible names; modeChipPlan pure-helper mappings.

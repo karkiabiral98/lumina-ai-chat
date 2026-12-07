@@ -1011,6 +1011,33 @@ const EXAMPLE_PROMPTS = [
   'Give me a 7-day plan to build a daily writing habit.',
   'नेपालको इतिहासको संक्षिप्त परिचय दिनुहोस्।'
 ];
+
+/* Mode starter chips — shown only on the empty state of a new chat. Each one
+ * remembers a study mode for the next create (pendingMode, never localStorage)
+ * and prefills + focuses the composer without sending. The pure part below is
+ * unit-testable in jsdom (modeChipPlan: chip label -> { mode, prefill }). */
+const MODE_CHIPS = [
+  { label: 'Quiz me on...', mode: 'quiz', prefill: 'Quiz me on ' },
+  { label: 'Explain simply...', mode: 'namglish', prefill: 'Explain simply ' },
+  { label: 'Make flashcards for...', mode: 'flashcards', prefill: 'Make flashcards for ' },
+];
+// Pure helper (no DOM): map a chip label to its { mode, prefill }; unknown -> undefined.
+function modeChipPlan(label) {
+  const chip = MODE_CHIPS.find((c) => c.label === label);
+  return chip ? { mode: chip.mode, prefill: chip.prefill } : undefined;
+}
+// Applies a mode chip: remember the mode (pendingMode), sync the header select,
+// prefill + focus the composer. Never sends or streams. No-op on unknown labels.
+function applyModeChip(label) {
+  const plan = modeChipPlan(label);
+  if (!plan) return;
+  pendingMode = plan.mode;                    // remember for the next create (no localStorage)
+  if (modeSelect) modeSelect.value = plan.mode; // keep the select in sync
+  input.value = plan.prefill;                 // starter text; caret lands at the end
+  autoGrow();
+  input.focus();                              // focus the composer; do NOT send
+}
+
 function renderEmptyState() {
   const emptyState = document.createElement('div');
   emptyState.className = 'empty-state';
@@ -1024,10 +1051,24 @@ function renderEmptyState() {
     </div>
     <h1 class="welcome-title">How can I help you today?</h1>
     <p class="welcome-sub">Your AI assistant is ready. Ask anything, learn something new, or pick a prompt below to get started.</p>
+    <div class="mode-chips" role="group" aria-label="Study mode starters"></div>
     <ul class="examples">
       ${EXAMPLE_PROMPTS.map(p => `<li><button type="button" class="example-prompt" data-prompt="${p.replace(/"/g, '&quot;')}">${p}</button></li>`).join('')}
     </ul>
   `;
+  // Mode chips: real <button> elements. The visible label text is set via
+  // textContent (never HTML-interpolated), so the text can't be misparsed; no
+  // inline handlers or styles. Clicks are routed by the delegated chat handler.
+  const chipsHost = emptyState.querySelector('.mode-chips');
+  for (const c of MODE_CHIPS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mode-chip';
+    btn.setAttribute('data-mode-chip', c.label);
+    btn.setAttribute('aria-label', 'Start ' + c.label);
+    btn.textContent = c.label;
+    chipsHost.appendChild(btn);
+  }
   return emptyState;
 }
 function refreshEmptyState() {
@@ -1814,6 +1855,8 @@ searchInput.addEventListener('input', () => {
 });
 
 chat.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-mode-chip]');
+  if (chip) { applyModeChip(chip.getAttribute('data-mode-chip')); return; }
   const btn = e.target.closest('.example-prompt');
   if (!btn) return;
   input.value = btn.getAttribute('data-prompt') || '';
