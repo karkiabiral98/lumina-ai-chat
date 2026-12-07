@@ -398,3 +398,8 @@ None — all 8 tasks complete.
 - P1: replaced YOUR-DOMAIN.example with https://lumina-ai-chat-1.onrender.com in 9 public files + src/config/index.js SITE_URL default + tests/pages.test.js expected canonicals; sitemap.xml XML declaration intact; npm test 342/0.
 - P2: DEPLOY.md fully rewritten in English (env table with defaults, Render steps, free-plan limits, demo account, HTTPS_VERIFIED, key rotation); CJK scan of DEPLOY.md returns 0 matches.
 - P3/P4: secret scan (tree + history) found no real keys (only redaction regexes, fake test fixtures, doc grep examples); .env and data/ git-ignored and never committed; no LICENSE file; .gitignore already covers .tmp-test/, data/, Automated-Video-Generator/ — no additions needed.
+
+## README REWRITE (2026-12-07)
+- Rewrote repo-root README.md for Lumina (recruiter-facing): pitch + live demo link, 6-screenshot grid (files not yet present in docs/screenshots/), features verified in code, security table with file refs, architecture diagram, run-local + testing (342/342/0 fresh run), honest limitations + roadmap.
+- Evidence: npm test 342 pass / 0 fail; npm audit 1 critical (cross-spawn 7.0.6, transitive via argon2); all feature/security claims traced to files listed in the session report.
+- Manual checks: capture the 6 screenshots into docs/screenshots/; verify demo link in a browser.

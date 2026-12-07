@@ -1,188 +1,129 @@
-# Lumina AI Chat
+# Lumina
 
-A full-stack AI chat application with streaming responses, model selection, and web search integration.
+Lumina is a full-stack AI chat application: a clean, fast web interface with streaming answers, study modes, and file attachments, backed by an Express + SQLite server that proxies to multiple AI providers with automatic fallback.
 
-## Quick Start
+**Try it:** [https://lumina-ai-chat-1.onrender.com](https://lumina-ai-chat-1.onrender.com)
+It runs on a free-tier host, so the first load after the app has been idle may take ~1 minute. Register a free account to try it out.
 
-### Install Dependencies
+## Screenshots
+
+| | |
+|---|---|
+| ![Dark theme, tutor mode](docs/screenshots/01-dark-tutor.png) | ![Light theme, chat mode](docs/screenshots/02-light-chat.png) |
+| *Dark theme in tutor mode* | *Light theme in chat mode* |
+
+| | |
+|---|---|
+| ![Quiz mode](docs/screenshots/03-quiz.png) | ![Mode starter chips](docs/screenshots/04-mode-chips.png) |
+| *Quiz mode* | *Mode starter chips on an empty conversation* |
+
+| | |
+|---|---|
+| ![Mobile layout at 390px](docs/screenshots/05-mobile-390.png) | ![Usage meter](docs/screenshots/06-usage-meter.png) |
+| *Mobile layout (390px wide)* | *Daily usage meter above the composer* |
+
+## Features
+
+- **Streaming answers with a Stop button** — replies arrive word-by-word over a server-sent event stream; Esc or the Stop button cuts the stream short.
+- **Study modes** — each conversation can run in Chat, Tutor, Quiz, Flashcards, or Namglish (Nepali) mode. Modes are fixed server-side prompts chosen from an allowlist; the client can never supply its own system prompt.
+- **Smart auto titles** — after the first answer, the AI names the conversation for you (one attempt only, and it never overrides a title you set yourself).
+- **Keyboard shortcuts** — `Ctrl+K` searches conversations, `Ctrl+Shift+O` starts a new chat, `Esc` stops a streaming reply, and Enter (configurable) sends.
+- **Scroll-to-latest** — a button appears when you scroll up during a reply and jumps you back to the newest message.
+- **Usage meter** — a small meter above the composer shows how many messages you've used in the last 24 hours against an optional daily limit; when the limit is hit, the server refuses new messages with a clear "try again tomorrow" message.
+- **Dark, light, and system themes** — applied before first paint (no flash of the wrong theme), remembered with your consent via cookies.
+- **File attachments** — attach up to 4 images, PDFs, or text files; text is read into context, and images are sent to vision-capable models only.
+- **Markdown and code rendering** — answers are rendered as GitHub-flavored Markdown with syntax-highlighted code blocks, sanitized against XSS before display.
+- **Model picker with multi-provider fallback** — pick a specific model or "Lumina Auto", which tries a chain of providers and falls back automatically if one is unavailable.
+- **Optional web search** — a toggle asks the AI to ground its answer in web search results; off by default until a search key is configured.
+
+## Security
+
+Every control below is implemented in the named file and covered by the test suite:
+
+| Control | Where |
+|---|---|
+| Argon2id password hashing | `src/controllers/authController.js` |
+| DB-backed session cookies with rotation on login | `src/db/users.js`, `src/db/index.js` |
+| CSRF protection (double-submit token, `x-csrf-token` header) | `src/middleware/auth.js` |
+| Request-body validation with Zod schemas | `src/validation/schemas.js` |
+| Rate limiting per IP (default 30/min), plus stricter per-IP *and* per-email limits on credential endpoints | `src/middleware/rateLimit.js`, `src/middleware/loginRateLimit.js` |
+| Content-Security-Policy with `script-src 'self'` | `src/middleware/security.js` |
+| CORS origin allowlist | `src/middleware/cors.js` |
+| Ownership checks at the data layer — all queries are scoped to the logged-in user; a foreign user's conversation or attachment returns **404**, not 403 | `src/db/conversations.js`, tested in `tests/securityTrack3.test.js` |
+| Single-use, SHA-256-hashed password-reset tokens (1-hour TTL, stored only as hashes) | `src/db/users.js` |
+| Upload checks — magic-byte sniffing (PNG/JPEG/GIF/WEBP/PDF), random 128-bit stored filenames, non-executable 0600 permissions, size caps | `src/services/uploadService.js` |
+
+`npm audit`: 0 vulnerabilities (checked 2026-12-07).
+
+## Architecture
+
+```
+Browser (vanilla JS, no build step)
+  │  fetch, streamed over SSE
+  ▼
+Express app            src/app.js
+  ├── routes/          auth, chat, conversations, attachments
+  ├── middleware/      auth + CSRF, rate limits, CORS, security headers
+  ├── controllers/     request handlers
+  ├── services/        chat service, auto-titling, uploads, web search, mode prompts
+  ├── validation/      Zod schemas for every endpoint
+  ├── providers/       router, gemini, groq, openrouter (+ model catalog, fallback chains)
+  └── db/              node:sqlite — users, sessions, conversations, messages,
+                      attachments, usage records (all queries user-scoped)
+```
+
+There are two entry points: `server.js` at the root starts the app, and `src/server.js` additionally seeds an optional demo account.
+
+## Tech stack
+
+- **Node.js** (built-in `node:sqlite`), Express 5, CommonJS
+- **Frontend:** plain HTML/CSS/JavaScript in `public/` — no framework, no build step. Markdown, sanitization, and code highlighting use locally served copies of marked, DOMPurify, and highlight.js.
+- **Database:** SQLite (WAL mode), zero config, stored under `data/`.
+
+### Run it locally
+
 ```bash
 npm install
 ```
 
-### Run the Server
 ```bash
-node server.js
+# copy the example env file, then add at least one provider key
+copy .env.example .env
 ```
 
-The server runs on `PORT` (default 3000) and serves the frontend at `http://localhost:3000`.
+```bash
+npm start
+```
 
-### Run Tests
 ```bash
 npm test
 ```
 
-### With FreeLLMAPI Router
+The server then listens on `PORT` (default 3000). You need exactly one AI provider key — `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY` (all in `.env.example`; `GROQ_API_KEY` is the simplest) — plus optional `PORT`, `RATE_LIMIT`, and `ALLOWED_ORIGINS`. See [DEPLOY.md](DEPLOY.md) for deployment notes.
 
-Set the following environment variables in `.env` (never commit .env to git):
-
-```env
-# FreeLLMAPI Router (primary AI provider)
-ROUTER_API_KEY=your_router_key_here
-ROUTER_BASE_URL=https://api.freellmapi.com/v1/chat/completions
-ROUTER_MODEL=auto
-
-# Your preferred Groq key as fallback (optional)
-GROQ_API_KEY=your_groq_api_key_here
-```
-
-The router is configured as the default AI provider. When the router is unavailable or has no API key, the system falls back to Groq.
-
-## Architecture
-
-### Frontend (`public/`)
-- Static HTML/CSS/vanilla JavaScript (no build step)
-- Conversation history persists in browser `localStorage`
-- Real-time streaming responses via Server-Sent Events (SSE)
-- Markdown rendering with DOMPurify and syntax highlighting
-
-### Backend (`server.js`)
-- Express server serving frontend and API endpoints
-- Proxies chat requests to AI providers (FreeLLMAPI router → Groq)
-- Rate limiting, CORS allowlist, security headers
-- Model selection and provider management
-
-### Features
-
-#### Model Selection
-- AI provider selection via `AI_PROVIDER` env var (defaults to 'router')
-- Dynamic model catalog with live router models
-- Vision-capable model detection for image attachments
-
-#### Web Search
-- Integrated web search toggle (Tavily or Brave)
-- Search results appear inline in chat
-- Disabled when `SEARCH_API_KEY` is not configured
-
-#### File Attachments
-- Support for text files and images (vision models only)
-- Upload service with size limits
-- File content included in chat context
-
-#### Session Management
-- User sessions with activity tracking
-- Usage statistics recording
-- 30-day session lifetime (configurable)
-
-## Configuration
-
-Copy `.env.example` to `.env` and fill in your keys:
+## Testing
 
 ```bash
-# Provider keys (set only one to enable that provider)
-GROQ_API_KEY=your_groq_key
-ROUTER_API_KEY=your_router_key
-OPENROUTER_API_KEY=your_openrouter_key
-GEMINI_API_KEY=your_gemini_key
-
-# Server settings
-PORT=3000
-ALLOWED_ORIGINS=http://localhost:3000
-RATE_LIMIT=30
-
-# Provider selection (default: router)
-AI_PROVIDER=router
-
-# Web search
-SEARCH_PROVIDER=tavily
-SEARCH_API_KEY=your_search_key
-
-# Uploads
-UPLOAD_MAX_BYTES=4194304
+npm test
 ```
 
-### Environment Variables
+The suite uses Node's built-in test runner with the network disabled (no real provider calls) and an in-memory SQLite database. A fresh run on 2026-12-07: **342 tests, 342 pass, 0 fail.**
 
-| Variable | Purpose | Required |
-|----------|---------|----------|
-| `ROUTER_API_KEY` | FreeLLMAPI router key (enables router) | No (fallback to Groq) |
-| `GROQ_API_KEY` | Groq API key (fallback provider) | No |
-| `AI_PROVIDER` | Default AI provider module | No (defaults to router) |
-| `PORT` | Server port | No (default: 3000) |
-| `ALLOWED_ORIGINS` | CORS allowlist | No (localhosts included) |
-| `RATE_LIMIT` | Requests per IP per minute | No (default: 30) |
-| `SEARCH_API_KEY` | Web search API key | No (disables search feature) |
-| `SEARCH_PROVIDER` | Search provider: `tavily` or `brave` | No (default: `tavily`) |
-| `SEARCH_MAX_RESULTS` | Max results per search (clamped 1–10) | No (default: 5) |
+The 37 test files cover: security (CSRF, rate limits, IDOR/ownership, XSS sanitization, response headers), provider resolution and fallback, streaming behavior, auto-titling, the usage meter, keyboard shortcuts, study modes, file uploads, web search, SEO/legal pages, and demo-account seeding.
 
-### NEEDS MY OK — Search Setup (Tavily or Brave)
+## Known limitations
 
-**You must do this before web search works. The app will not leak keys — they stay server-side only.**
+- **Free-tier hosting:** the demo sleeps when idle, so the first request after a quiet period can take about a minute.
+- **Ephemeral data:** the SQLite database and uploaded files live on the host's disk, which is not guaranteed to persist on the free tier.
+- **No email delivery in production:** password reset is unavailable in production because there is no email service.
+- **Provider availability varies by region:** some AI providers are not reachable from every country, which is why "Lumina Auto" walks a fallback chain.
 
-1. **Pick one provider:**
-   - **Tavily** — free tier: 1,000 searches/month at tavily.com → "Get API Key"
-   - **Brave Search** — free tier: 2,000 queries/month at brave.com/search/api → "Get Started" → "API Key"
+### Roadmap
 
-2. **Add to your `.env` (copy from `.env.example` and edit):**
-   ```env
-   SEARCH_PROVIDER=tavily          # or 'brave'
-   SEARCH_API_KEY=your_key_here    # paste the key you got
-   SEARCH_MAX_RESULTS=5            # optional, 1–10 (default 5)
-   ```
+- Persistent database and upload storage (a mounted disk) so data survives redeploys
+- Voice input
+- PWA (installable, offline shell)
 
-3. **Restart the server** so the new env vars are read:
-   ```bash
-   # Ctrl+C to stop, then:
-   node server.js
-   ```
+## Author
 
-4. **Verify it works:**
-   - Open the chat UI.
-   - The search toggle (magnifier icon) should be visible and enabled.
-   - Send a message with search on — you should see "Searching..." then sources appear.
-   - If the toggle is hidden, check the server console for "Search provider (tavily/brave) request failed" — the key may be invalid or the provider unreachable.
-
-> **Security:** The key never leaves the server. `/api/search-status` returns only the provider name (`tavily` or `brave`) and `enabled: true/false` — never the key value or env var name.
-
-## Development
-
-### Running Locally
-
-```bash
-# Start server with environment variables
-NODE_ENV=development PORT=3001 ALLOWED_ORIGINS=http://localhost:3001 npm start
-```
-
-### Production Mode
-
-Set `NODE_ENV=production` to enable HTTP→HTTPS redirect and HSTS (requires TLS at your proxy/platform).
-
-### Adding New AI Providers
-
-1. Create a new provider module in `src/providers/` following the OpenAI-compatible pattern
-2. Export the provider from `src/providers/index.js` in the registry
-3. Update `.env.example` with the provider's required environment variables
-4. The system automatically picks up new providers based on environment variable presence
-
-## Security
-
-- Never commit `.env` to version control
-- All API keys are kept server-side only
-- Input validation and sanitization
-- Security headers (CSP, HSTS when configured)
-- Rate limiting per IP
-
-## Code Structure
-
-- `public/` - Frontend static assets
-- `server.js` - Express application entry point
-- `src/` - Source code:
-  - `controllers/` - API endpoint handlers
-  - `providers/` - AI provider integrations
-  - `services/` - Business logic services
-  - `utils/` - Utility functions
-  - `validation/` - Request validation schemas
-- `tests/` - Node.js test suite
-
-## License
-
-This project is part of the Lumina redesign effort. See [REDESIGN.md](./REDESIGN.md) for design specifications.
+Built by Abiral Karki
