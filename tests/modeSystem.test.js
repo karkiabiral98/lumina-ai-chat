@@ -99,6 +99,32 @@ describe('Mode System — validation and IDOR', () => {
     assert.equal(r.body.conversation.mode, 'chat');
   });
 
+  it('POST /api/conversations with a missing body (req.body undefined) → 201, mode chat', async () => {
+    // Regression for the production crash: "Cannot read properties of
+    // undefined (reading 'mode')". A browser that POSTs with
+    // Content-Type: application/json but no payload leaves req.body
+    // undefined, and the old handler read req.body.mode directly.
+    // Call the controller with a req that has no body property at all.
+    const controller = require('../src/controllers/conversationController');
+    const db = require('../src/db').db;
+    const info = db.prepare(
+      "INSERT INTO users (email, display_name, password_hash, role, plan, created_at) VALUES (?, ?, 'testhash', 'user', 'Free', ?)"
+    ).run('mode-nobody-' + Date.now() + '@example.com', 'NoBody', Date.now());
+    const userId = Number(info.lastInsertRowid);
+
+    const req = { user: { id: userId } }; // no body property → req.body undefined
+    const res = {};
+    res.status = function (code) { this.statusCode = code; return this; };
+    res.json = function (payload) { this.payload = payload; };
+    let nextErr;
+    await controller.create(req, res, (e) => { nextErr = e; });
+    await new Promise(r => setImmediate(r)); // flush any microtask error
+
+    assert.equal(nextErr, undefined, 'handler must not throw: ' + (nextErr && nextErr.message));
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.payload.conversation.mode, 'chat');
+  });
+
   it('PATCH /api/conversations/:id/mode with invalid mode → 400', async () => {
     const r = await request('PATCH', baseUrl, `/api/conversations/${convAId}/mode`, { mode: 'invalid-mode' }, authHeaders(userA));
     assert.equal(r.status, 400);

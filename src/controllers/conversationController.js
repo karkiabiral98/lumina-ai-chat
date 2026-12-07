@@ -15,7 +15,10 @@ const list = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const mode = req.body.mode || 'chat';
+  // A POST that declares Content-Type json but carries no payload leaves
+  // req.body undefined (Express 5). Guard it: no body / {} → default 'chat'.
+  const body = req.body || {};
+  const mode = body.mode || 'chat';
   // Validate mode against allowlist
   if (!modePrompts[mode]) {
     return res.status(400).json({ error: 'Invalid mode. Must be one of: chat, tutor, quiz, flashcards, namglish' });
@@ -34,7 +37,7 @@ const get = asyncHandler(async (req, res) => {
 const rename = asyncHandler(async (req, res) => {
   const id = parse(conversationIdParam, req.params);
   if (id.error) return res.status(400).json({ error: id.error });
-  const body = parse(renameBody, req.body);
+  const body = parse(renameBody, req.body || {});
   if (body.error) return res.status(400).json({ error: body.error });
   const conversation = service.rename(req.user.id, id.data.id, body.data.title);
   if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
@@ -53,7 +56,7 @@ const remove = asyncHandler(async (req, res) => {
 const addMessage = asyncHandler(async (req, res) => {
   const id = parse(conversationIdParam, req.params);
   if (id.error) return res.status(400).json({ error: id.error });
-  const body = parse(messageCreateBody, req.body);
+  const body = parse(messageCreateBody, req.body || {});
   if (body.error) return res.status(400).json({ error: body.error });
   const conversation = service.addMessage(req.user.id, id.data.id, body.data.role, body.data.content, body.data.reasoning, body.data.sources);
   if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
@@ -101,7 +104,7 @@ const clearAll = asyncHandler(async (req, res) => {
 const setMode = asyncHandler(async (req, res) => {
   const { data: idData, error: idError } = parse(conversationIdParam, req.params);
   if (idError) return res.status(400).json({ error: idError });
-  const { data: bodyData, error: bodyError } = parse(parseMode, req.body);
+  const { data: bodyData, error: bodyError } = parse(parseMode, req.body || {});
   if (bodyError) return res.status(400).json({ error: bodyError });
   const mode = bodyData.mode;
   const conversation = service.setMode(req.user.id, idData.id, mode);
@@ -110,7 +113,7 @@ const setMode = asyncHandler(async (req, res) => {
 });
 
 const importLegacy = asyncHandler(async (req, res) => {
-  const body = parse(importBody, req.body);
+  const body = parse(importBody, req.body || {});
   if (body.error) return res.status(400).json({ error: body.error });
   const title = body.data.title
     || (body.data.messages.find(m => m.role === 'user')?.content || 'New chat').replace(/\s+/g, ' ').trim().slice(0, 48);
